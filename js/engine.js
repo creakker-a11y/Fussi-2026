@@ -1,0 +1,822 @@
+/* ============================================================
+   Fußballmanager 2026 – Spiel-Engine
+   ============================================================ */
+(function (root) {
+  'use strict';
+  const FM = root.FM = root.FM || {};
+  const D = FM;
+
+  /* ---------------- RNG ---------------- */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ---------------- Hilfsfunktionen ---------------- */
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rint = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));
+  const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+  const gauss = (rng, mu, sd) => {
+    let u = 0, v = 0;
+    while (u === 0) u = rng();
+    while (v === 0) v = rng();
+    return mu + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+
+  function ovr(p) {
+    const a = p.attrs;
+    if (p.pos === 'TW') return Math.round(0.82 * a.torwart + 0.10 * a.kondition + 0.08 * a.technik);
+    if (p.pos === 'AB') return Math.round(0.30 * a.zweikampf + 0.24 * a.tempo + 0.14 * a.pass + 0.14 * a.technik + 0.18 * a.kondition);
+    if (p.pos === 'MI') return Math.round(0.28 * a.pass + 0.20 * a.technik + 0.15 * a.tempo + 0.15 * a.zweikampf + 0.12 * a.kondition + 0.10 * a.abschluss);
+    return Math.round(0.35 * a.abschluss + 0.20 * a.technik + 0.20 * a.tempo + 0.15 * a.pass + 0.10 * a.kondition);
+  }
+
+  function marktwert(p) {
+    const o = ovr(p);
+    let base = Math.pow(o / 100, 6.2) * 70000000;
+    let af;
+    const age = p.alter;
+    if (age <= 21) af = 1.25; else if (age <= 25) af = 1.35; else if (age <= 29) af = 1.0;
+    else if (age <= 32) af = 0.55; else if (age <= 34) af = 0.3; else af = 0.12;
+    return Math.max(25000, Math.round(base * af / 10000) * 10000);
+  }
+
+  function gehaltVon(wert) { return Math.max(800, Math.round(wert / 130 / 50) * 50); }
+
+  /* ---------------- Spielergenerierung ---------------- */
+  let playerSeq = 1;
+  function genPlayer(rng, targetOvr, pos, minAge, maxAge) {
+    const alter = rint(rng, minAge, maxAge);
+    const attrs = {};
+    const t = clamp(gauss(rng, targetOvr, 5), 30, 97);
+    for (const a of D.ATTR) {
+      if (a === 'torwart') { attrs[a] = pos === 'TW' ? clamp(Math.round(t + gauss(rng, 0, 3)), 20, 99) : rint(rng, 5, 25); continue; }
+      attrs[a] = clamp(Math.round(t + gauss(rng, 0, 7)), 20, 99);
+    }
+    if (pos !== 'TW' && pos !== 'ST') attrs.abschluss = clamp(attrs.abschluss - rint(rng, 3, 12), 20, 99);
+    if (pos === 'AB') attrs.zweikampf = clamp(attrs.zweikampf + rint(rng, 0, 6), 20, 99);
+    if (pos === 'ST') attrs.abschluss = clamp(attrs.abschluss + rint(rng, 0, 6), 20, 99);
+    const p = {
+      id: playerSeq++,
+      name: pick(rng, D.VN) + ' ' + pick(rng, D.NN),
+      nation: pick(rng, D.NATIONEN),
+      pos, alter, attrs,
+      form: rint(rng, 40, 60),
+      fitness: 100,
+      moral: rint(rng, 50, 70),
+      verletzt: 0,
+      gesperrt: 0,
+      gelbSaison: 0,
+      vertrage: rint(rng, 1, 4),
+      tore: 0, assists: 0, spiele: 0, gelb: 0, rot: 0,
+      talent: clamp(Math.round(t + gauss(rng, 6, 6)), t, 99),
+      transferliste: false
+    };
+    p.marktwert = marktwert(p);
+    p.gehalt = gehaltVon(p.marktwert);
+    return p;
+  }
+
+  function genSquad(rng, strength, n) {
+    const squad = [];
+    const posPlan = [];
+    posPlan.push('TW', 'TW');
+    for (let i = 0; i < Math.ceil((n - 4) * 0.35); i++) posPlan.push('AB');
+    for (let i = 0; i < Math.ceil((n - 4) * 0.35); i++) posPlan.push('MI');
+    while (posPlan.length < n) posPlan.push('ST');
+    posPlan.forEach((pos, i) => {
+      const q = strength + (i < 11 ? 3 : -2) + gauss(rng, 0, 4);
+      squad.push(genPlayer(rng, clamp(q, 30, 94), pos, i < 2 ? 28 : 17, 36));
+    });
+    return squad;
+  }
+
+  /* ---------------- Spielplan (Kreisverfahren) ---------------- */
+  function roundRobin(ids) {
+    const teams = ids.slice();
+    if (teams.length % 2) teams.push(null);
+    const n = teams.length, rounds = n - 1, half = n / 2;
+    let arr = teams.slice();
+    const plan = [];
+    for (let r = 0; r < rounds; r++) {
+      const md = [];
+      for (let i = 0; i < half; i++) {
+        const h = arr[i], a = arr[n - 1 - i];
+        if (h != null && a != null) {
+          if ((r + i) % 2 === 0) md.push({ h, a }); else md.push({ h: a, a: h });
+        }
+      }
+      plan.push(md);
+      arr.splice(1, 0, arr.pop());
+    }
+    // Rückrunde mit vertauschtem Heimrecht
+    const hin = plan.map(md => md.map(m => ({ h: m.h, a: m.a })));
+    const rueck = hin.map(md => md.map(m => ({ h: m.a, a: m.h })));
+    return plan.concat(rueck);
+  }
+
+  /* ---------------- Neues Spiel ---------------- */
+  const DIFF = {
+    amateur: { label: 'Amateur', budgetF: 1.6, zielBonus: 3, gehaltF: 1.2 },
+    profi:   { label: 'Profi',   budgetF: 1.0, zielBonus: 1, gehaltF: 1.0 },
+    legende: { label: 'Legende', budgetF: 0.7, zielBonus: -1, gehaltF: 0.9 }
+  };
+
+  function newGame(clubId, difficulty, seed) {
+    const rng = mulberry32(seed);
+    const clubs = [];
+    D.VEREINE.forEach((v, i) => {
+      clubs.push({
+        id: i, name: v[0], kurz: v[1], liga: v[2], staerke: v[3],
+        kapazitaet: v[4], stadt: v[5],
+        geld: 0, budget: 0, fans: clamp(v[3] + rint(rng, -8, 8), 25, 98), moral: 60,
+        trainer: clamp(v[3] + gauss(rng, -3, 5), 30, 95),
+        isUser: false, fake: false
+      });
+    });
+    const ligaTeamIds = { BL: [], BL2: [], L3: [] };
+    clubs.forEach(c => ligaTeamIds[c.liga].push(c.id));
+    const squadMap = {};
+    ligaTeamIds.BL.forEach(id => squadMap[id] = genSquad(rng, clubs[id].staerke, 23));
+    ligaTeamIds.BL2.forEach(id => squadMap[id] = genSquad(rng, clubs[id].staerke, 21));
+    ligaTeamIds.L3.forEach(id => squadMap[id] = genSquad(rng, clubs[id].staerke, 19));
+    // Vereinsfinanzen
+    const tv = { BL: 6000000, BL2: 1400000, L3: 300000 };
+    clubs.forEach(c => {
+      const wg = squadMap[c.id].reduce((s, p) => s + p.gehalt, 0);
+      c.gehaltSumme = wg;
+      c.tvEinnahmen = tv[c.liga];
+      c.geld = Math.round((tv[c.liga] * 8 + c.kapazitaet * 3) / 10000) * 10000;
+      c.budget = Math.round(tv[c.liga] * (c.liga === 'BL' ? 3.5 : c.liga === 'BL2' ? 2.5 : 1.2) / 10000) * 10000;
+    });
+    // Freie Spieler
+    const freie = [];
+    for (let i = 0; i < 50; i++) {
+      const p = genPlayer(rng, 35 + rng() * 35, pick(rng, ['TW', 'AB', 'AB', 'MI', 'MI', 'ST']), 18, 36);
+      p.verein = null; p.gehalt = gehaltVon(p.marktwert);
+      freie.push(p);
+    }
+
+    const st = {
+      version: 3, seed, saison: 2025, spieltag: 0, phase: 'saison',
+      difficulty, rngState: null, nextPid: playerSeq,
+      userClub: clubId,
+      clubs, squadMap, freie,
+      ligaTeams: ligaTeamIds,
+      spielplan: {}, ergebnisse: {},
+      cup: null,
+      aufstellung: null,
+      training: 'Ausgleich',
+      transfermarkt: [],
+      nachrichten: [],
+      historie: [],
+      tabellen: {}
+    };
+    // Spielpläne
+    ['BL', 'BL2', 'L3'].forEach(l => {
+      st.spielplan[l] = roundRobin(ligaTeamIds[l]);
+      st.ergebnisse[l] = st.spielplan[l].map(() => []);
+    });
+    // User-Verein & Aufstellung
+    const uc = clubs[clubId];
+    uc.isUser = true;
+    const diff = DIFF[difficulty];
+    uc.budget = Math.round(uc.budget * diff.budgetF / 10000) * 10000;
+    st.board = { ziel: boardZiel(st), vertrauen: 60 };
+    st.aufstellung = autoLineup(st, clubId, '4-4-2');
+    st.cup = initCup(st, rng);
+    refreshTransfermarkt(st, rng);
+    FM.__rng = rng;
+    return st;
+  }
+
+  function boardZiel(st) {
+    const c = st.clubs[st.userClub];
+    const t = [...st.ligaTeams[c.liga]];
+    t.sort((a, b) => st.clubs[b].staerke - st.clubs[a].staerke);
+    let r = t.indexOf(st.userClub) + 1;
+    r -= DIFF[st.difficulty].zielBonus;
+    return clamp(r, 1, st.ligaTeams[c.liga].length);
+  }
+  FM.boardZiel = boardZiel;
+
+  /* ---------------- Aufstellung ---------------- */
+  function slotFit(p, pos) {
+    if (p.pos === pos) return 100;
+    if (p.pos === 'TW' || pos === 'TW') return 0;
+    const ord = ['AB', 'MI', 'ST'];
+    return 80 - Math.abs(ord.indexOf(p.pos) - ord.indexOf(pos)) * 18;
+  }
+  FM.slotFit = slotFit;
+
+  function autoLineup(st, clubId, formation) {
+    const F = D.FORMATIONEN[formation] || D.FORMATIONEN['4-4-2'];
+    const squad = bestSquad(st, clubId);
+    const slots = [];
+    const used = new Set();
+    const add = (pos, rollen) => {
+      for (let i = 0; i < rollen.length; i++) {
+        let best = null, bs = -1;
+        for (const p of squad) {
+          if (used.has(p.id)) continue;
+          const s = slotFit(p, pos) * (0.55 + ovr(p) / 200) - (p.verletzt > 0 ? 1000 : 0) - (p.gesperrt > 0 ? 1000 : 0);
+          if (s > bs) { bs = s; best = p; }
+        }
+        if (best) { used.add(best.id); slots.push({ pos, rolle: rollen[i], pid: best.id }); }
+        else slots.push({ pos, rolle: rollen[i], pid: null });
+      }
+    };
+    add('TW', ['TW']);
+    add('AB', F.abRollen);
+    add('MI', F.miRollen);
+    add('ST', F.stRollen);
+    return { formation: D.FORMATIONEN[formation] ? formation : '4-4-2', slots, taktik: 'Ausgewogen', presse: 'Mittig', standard: 50 };
+  }
+
+  function bestSquad(st, clubId) {
+    return st.squadMap[clubId].filter(p => true)
+      .sort((a, b) => ovr(b) - ovr(a));
+  }
+
+  /* ---------------- Teamstärken ---------------- */
+  function teamStrength(st, clubId, isUser) {
+    const lineup = isUser ? st.aufstellung : aiLineup(st, clubId);
+    const squad = st.squadMap[clubId];
+    const byId = new Map(squad.map(p => [p.id, p]));
+    const groups = { TW: [], AB: [], MI: [], ST: [] };
+    const used = new Set();
+    for (const s of lineup.slots) {
+      let p = s.pid != null ? byId.get(s.pid) : null;
+      if (p && (p.verletzt > 0 || p.gesperrt > 0)) p = null;
+      if (p) { used.add(p.id); groups[s.pos].push(p); }
+    }
+    // Ausfälle automatisch ersetzen
+    for (const pos of ['TW', 'AB', 'MI', 'ST']) {
+      while (groups[pos].length < lineup.slots.filter(s => s.pos === pos).length) {
+        let best = null, bs = -1;
+        for (const p of squad) {
+          if (used.has(p.id) || p.verletzt > 0 || p.gesperrt > 0) continue;
+          const s = slotFit(p, pos) * (0.55 + ovr(p) / 200);
+          if (s > bs) { bs = s; best = p; }
+        }
+        if (!best) break;
+        used.add(best.id);
+        groups[pos].push(best);
+      }
+    }
+    const eff = p => {
+      let v = ovr(p);
+      if (p.verletzt > 0 || p.gesperrt > 0) return 5;
+      v *= (0.75 + 0.25 * p.fitness / 100);
+      v *= (0.85 + 0.15 * p.form / 50);
+      v *= (0.9 + 0.1 * p.moral / 100);
+      return v;
+    };
+    const avg = arr => arr.length ? arr.reduce((s, p) => s + eff(p), 0) / arr.length : 40;
+    let tw = groups.TW.length ? eff(groups.TW[0]) : 30;
+    return {
+      tw, ab: avg(groups.AB), mi: avg(groups.MI), st: avg(groups.ST),
+      lineup,
+      n: groups.TW.length + groups.AB.length + groups.MI.length + groups.ST.length
+    };
+  }
+
+  function aiLineup(st, clubId) {
+    const c = st.clubs[clubId];
+    const key = clubId + '_' + st.spieltag;
+    if (c._lastL && c._lastKey === key) return c._lastL;
+    const forms = Object.keys(D.FORMATIONEN);
+    const f = forms[Math.floor(FM.__rng() * forms.length)];
+    const l = autoLineup(st, clubId, f);
+    l.taktik = D.TAKTIK[Math.floor(FM.__rng() * 3)];
+    l.presse = D.PRESSE[Math.floor(FM.__rng() * 3)];
+    c._lastL = l; c._lastKey = key;
+    return l;
+  }
+
+  /* ---------------- Match-Simulation ---------------- */
+  function simMatch(st, homeId, awayId, opts) {
+    const rng = mulberry32((st.seed ^ (homeId * 7349 + awayId * 911 + st.saison * 31 + st.spieltag * 1013)) >>> 0);
+    const H = teamStrength(st, homeId, homeId === st.userClub);
+    const A = teamStrength(st, awayId, awayId === st.userClub);
+    const isUserMatch = homeId === st.userClub || awayId === st.userClub;
+    const events = [];
+    const tacMod = t => t === 'Offensiv' ? { atk: 1.12, def: 0.92, mid: 1.0 }
+      : t === 'Defensiv' ? { atk: 0.88, def: 1.12, mid: 1.0 }
+      : t === 'Konterspiel' ? { atk: 1.05, def: 1.05, mid: 0.9 } : { atk: 1, def: 1, mid: 1 };
+    const th = tacMod(H.lineup.taktik), ta = tacMod(A.lineup.taktik);
+    const midH = H.mi * th.mid * 1.06, midA = A.mi * ta.mid;
+    const share = Math.pow(midH, 2.2) / (Math.pow(midH, 2.2) + Math.pow(midA, 2.2));
+    const base = 10 + rng() * 6;
+    let chH = base * share, chA = base * (1 - share);
+    const atkH = (H.st * 0.55 + H.mi * 0.45) * th.atk;
+    const atkA = (A.st * 0.55 + A.mi * 0.45) * ta.atk;
+    const defH = (H.ab * 0.75 + H.tw * 0.25) * th.def;
+    const defA = (A.ab * 0.75 + A.tw * 0.25) * ta.def;
+    const conv = (atk, def) => clamp(0.42 * atk / (atk + def * 0.95), 0.10, 0.45);
+
+    // Spielerpools pro Team (nur Spieler in der Aufstellung)
+    function pools(T, clubId) {
+      const byId = new Map(st.squadMap[clubId].map(p => [p.id, p]));
+      const g = { TW: [], AB: [], MI: [], ST: [] };
+      for (const s of T.lineup.slots) {
+        const p = s.pid != null ? byId.get(s.pid) : null;
+        if (p) g[s.pos].push(p);
+      }
+      return g;
+    }
+    const PH = pools(H, homeId), PA = pools(A, awayId);
+    function scorer(T, g) {
+      const all = g.AB.concat(g.MI, g.ST);
+      const w = all.map(p => {
+        let x = p.attrs.abschluss + p.attrs.technik / 2;
+        if (p.pos === 'ST') x *= 2.2; else if (p.pos === 'MI') x *= 1.1; else x *= 0.35;
+        x *= (0.7 + 0.3 * p.form / 50);
+        return x;
+      });
+      let sum = w.reduce((a, b) => a + b, 0), r = rng() * sum;
+      for (let i = 0; i < all.length; i++) { r -= w[i]; if (r <= 0) return all[i]; }
+      return all[all.length - 1];
+    }
+    function assister(T, g, notId) {
+      const all = g.MI.concat(g.ST, g.AB).filter(p => p.id !== notId);
+      if (!all.length) return null;
+      const w = all.map(p => p.attrs.pass + p.attrs.technik + (p.pos === 'MI' ? 20 : 0));
+      let sum = w.reduce((a, b) => a + b, 0), r = rng() * sum;
+      for (let i = 0; i < all.length; i++) { r -= w[i]; if (r <= 0) return all[i]; }
+      return all[0];
+    }
+    function cardPlayer(g) {
+      const all = g.AB.concat(g.MI);
+      if (!all.length) return null;
+      const w = all.map(p => 100 - p.attrs.technik * 0.4 + (p.pos === 'AB' ? 15 : 0));
+      let sum = w.reduce((a, b) => a + b, 0), r = rng() * sum;
+      for (let i = 0; i < all.length; i++) { r -= w[i]; if (r <= 0) return all[i]; }
+      return all[0];
+    }
+
+    let goalsH = 0, goalsA = 0;
+    const chances = [];
+    for (let i = 0; i < Math.round(chH); i++) chances.push({ t: 'H' });
+    for (let i = 0; i < Math.round(chA); i++) chances.push({ t: 'A' });
+    chances.sort(() => rng() - 0.5);
+    const pConvH = conv(atkH, defA), pConvA = conv(atkA, defH);
+    let yellH = 0, yellA = 0;
+    for (const ch of chances) {
+      const min = rint(rng, 1, 93);
+      const home = ch.t === 'H';
+      const g = home ? PH : PA, T = home ? H : A, opp = home ? A : H;
+      if (rng() < (home ? pConvH : pConvA)) {
+        const sc = scorer(T, g);
+        sc.tore++;
+        const as = rng() < 0.62 ? assister(T, g, sc.id) : null;
+        if (as) as.assists++;
+        if (home) goalsH++; else goalsA++;
+        events.push({ min, typ: 'tor', team: home ? homeId : awayId, pid: sc.id, name: sc.name, assist: as ? as.name : null, stand: (goalsH) + ':' + (goalsA) });
+      }
+      // Karten
+      if (rng() < 0.16) {
+        const cp = cardPlayer(g);
+        if (cp) {
+          if (rng() < 0.05) {
+            cp.rot++; cp.gesperrt += rint(rng, 1, 3);
+            events.push({ min, typ: 'rot', team: home ? homeId : awayId, pid: cp.id, name: cp.name });
+          } else {
+            cp.gelb++; cp.gelbSaison++;
+            if (cp.gelbSaison % 5 === 0) cp.gesperrt += 1;
+            events.push({ min, typ: 'gelb', team: home ? homeId : awayId, pid: cp.id, name: cp.name });
+          }
+        }
+      }
+      // Verletzungen
+      if (rng() < 0.014) {
+        const all = g.AB.concat(g.MI, g.ST, g.TW);
+        if (all.length) {
+          const ip = all[Math.floor(rng() * all.length)];
+          ip.verletzt = rint(rng, 1, 8);
+          events.push({ min, typ: 'verl', team: home ? homeId : awayId, pid: ip.id, name: ip.name, wochen: ip.verletzt });
+        }
+      }
+    }
+    // Fitness & Form & Ratings
+    const updTeam = (T, g, scored, conced) => {
+      for (const pos of ['TW', 'AB', 'MI', 'ST']) for (const p of g[pos]) {
+        p.fitness = clamp(p.fitness - rint(rng, 14, 26) + (T.lineup.taktik === 'Defensiv' ? 2 : 0), 15, 100);
+        let perf = 6 + (scored - conced) * 0.25 + (pos === 'ST' ? scored * 0.3 : pos === 'AB' ? -conced * 0.2 + 0.4 : 0) + gauss(rng, 0, 0.8);
+        perf = clamp(perf, 1, 10);
+        p.form = clamp(Math.round(0.72 * p.form + 0.28 * perf * 10), 5, 99);
+        p.spiele++;
+      }
+    };
+    updTeam(H, PH, goalsH, goalsA, true);
+    updTeam(A, PA, goalsA, goalsH, false);
+    // Zuschauer / Moral
+    const hc = st.clubs[homeId];
+    const res = { h: homeId, a: awayId, toreH: goalsH, toreA: goalsA, events, zuschauer: 0 };
+    const aus = clamp(0.45 + hc.fans / 160 + (goalsH - goalsA) * 0.01 + gauss(rng, 0, 0.06), 0.3, 1);
+    res.zuschauer = Math.min(hc.kapazitaet, Math.round(hc.kapazitaet * aus));
+    res.einnahmen = Math.round(res.zuschauer * (hc.liga === 'BL' ? 26 : hc.liga === 'BL2' ? 18 : 12) * 0.62);
+    // Moral
+    st.clubs[homeId].moral = clamp(st.clubs[homeId].moral + (goalsH > goalsA ? 4 : goalsH === goalsA ? 0 : -4), 5, 100);
+    st.clubs[awayId].moral = clamp(st.clubs[awayId].moral + (goalsA > goalsH ? 4 : goalsA === goalsH ? 0 : -4), 5, 100);
+    return res;
+  }
+
+  /* ---------------- Tabelle ---------------- */
+  function computeTable(st, liga) {
+    const teams = st.ligaTeams[liga].slice();
+    const tab = {};
+    teams.forEach(id => tab[id] = { id, sp: 0, s: 0, u: 0, n: 0, tf: 0, ta: 0, pkt: 0 });
+    const rows = st.spielplan[liga];
+    for (let md = 0; md < st.spieltag && md < rows.length; md++) {
+      for (const m of rows[md]) {
+        const res = st.ergebnisse[liga][md].find(r => r.h === m.h && r.a === m.a);
+        if (!res) continue;
+        const th = tab[m.h], ta = tab[m.a];
+        th.sp++; ta.sp++;
+        th.tf += res.toreH; th.ta += res.toreA;
+        ta.tf += res.toreA; ta.ta += res.toreH;
+        if (res.toreH > res.toreA) { th.s++; th.pkt += 3; ta.n++; }
+        else if (res.toreH < res.toreA) { ta.s++; ta.pkt += 3; th.n++; }
+        else { th.u++; ta.u++; th.pkt++; ta.pkt++; }
+      }
+    }
+    return Object.values(tab).sort((a, b) =>
+      b.pkt - a.pkt || (b.tf - b.ta) - (a.tf - a.ta) || b.tf - a.tf || a.id - b.id);
+  }
+  FM.computeTable = computeTable;
+
+  /* ---------------- Pokal ---------------- */
+  function initCup(st, rng) {
+    const real = [];
+    ['BL', 'BL2', 'L3'].forEach(l => st.ligaTeams[l].forEach(id => real.push(id)));
+    const fakes = [];
+    for (let i = 0; i < 8; i++) {
+      const id = 56 + i;
+      st.clubs.push({
+        id, name: 'Regionalliga ' + ['Nord', 'West', 'Südwest', 'Bayern'][i % 4] + ' Auswahl ' + (Math.floor(i / 4) + 1),
+        kurz: 'RL' + (i + 1), liga: 'RL', staerke: 38, kapazitaet: 6000, stadt: '–',
+        geld: 200000, budget: 200000, fans: 30, moral: 55, trainer: 40, isUser: false, fake: true,
+        gehaltSumme: 10000, tvEinnahmen: 50000
+      });
+      st.squadMap[id] = genSquad(rng, 38, 17);
+      fakes.push(id);
+    }
+    const all = real.concat(fakes);
+    for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1));[all[i], all[j]] = [all[j], all[i]]; }
+    const first = [];
+    for (let i = 0; i < all.length; i += 2) first.push({ h: all[i], a: all[i + 1], gespielt: false, toreH: 0, toreA: 0, runde: 'Runde 1' });
+    return { teams: all, rounds: [first], runde: 0, rundennamen: ['Runde 1', 'Runde 2', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'] };
+  }
+
+  function cupNextRound(st, rng) {
+    const cup = st.cup;
+    const prev = cup.rounds[cup.rounds.length - 1];
+    const winners = prev.map(m => m.toreH === m.toreA
+      ? (m.verlH != null ? m.verlH : (m.toreH + m.verlH === null ? m.h : (m.sieger != null ? m.sieger : m.h)))
+      : (m.toreH > m.toreA ? m.h : m.a));
+    if (winners.length === 1) return null;
+    const name = cup.rundennamen[cup.rounds.length] || 'Runde';
+    const pairs = [];
+    for (let i = 0; i < winners.length; i += 2) pairs.push({ h: winners[i], a: winners[i + 1], gespielt: false, toreH: 0, toreA: 0, runde: name });
+    cup.rounds.push(pairs);
+    return pairs;
+  }
+
+  /* ---------------- Transfermarkt ---------------- */
+  function refreshTransfermarkt(st, rng) {
+    const markt = [];
+    // Abgebene Spieler von KI-Vereinen
+    for (const l of ['BL', 'BL2', 'L3']) for (const id of st.ligaTeams[l]) {
+      if (id === st.userClub) continue;
+      for (const p of st.squadMap[id]) {
+        if (rng() < 0.012) { p.transferliste = true; markt.push({ pid: p.id, clubId: id, preis: Math.round(p.marktwert * (0.85 + rng() * 0.5) / 10000) * 10000 }); }
+        else if (p.transferliste && rng() < 0.3) p.transferliste = false;
+      }
+    }
+    for (const p of st.freie) markt.push({ pid: p.id, clubId: null, preis: 0 });
+    st.transfermarkt = markt;
+  }
+
+  function buyPlayer(st, entry) {
+    const uc = st.clubs[st.userClub];
+    const seller = entry.clubId != null ? st.clubs[entry.clubId] : null;
+    let p = null, from = null;
+    if (seller) {
+      const idx = st.squadMap[entry.clubId].findIndex(x => x.id === entry.pid);
+      if (idx < 0) return { ok: false, msg: 'Spieler nicht mehr verfügbar.' };
+      p = st.squadMap[entry.clubId][idx];
+      if (entry.preis > uc.budget) return { ok: false, msg: 'Nicht genug Transferbudget.' };
+      uc.budget -= entry.preis; uc.geld -= 0;
+      seller.budget += entry.preis;
+      st.squadMap[entry.clubId].splice(idx, 1);
+      from = seller.name;
+    } else {
+      const idx = st.freie.findIndex(x => x.id === entry.pid);
+      if (idx < 0) return { ok: false, msg: 'Spieler nicht mehr verfügbar.' };
+      p = st.freie[idx];
+      st.freie.splice(idx, 1);
+      from = 'vereinslos';
+    }
+    p.verein = st.userClub;
+    p.transferliste = false;
+    p.vertrage = rint(FM.__rng, 2, 4);
+    p.gehalt = Math.round(p.gehalt * DIFF[st.difficulty].gehaltF);
+    st.squadMap[st.userClub].push(p);
+    st.transfermarkt = st.transfermarkt.filter(e => !(e.pid === p.id));
+    msg(st, 'Neuzugang: ' + p.name + (from !== 'vereinslos' ? ' kommt von ' + from : ' (ablösefrei)') + '.', 'transfer');
+    return { ok: true, msg: p.name + ' verpflichtet!' };
+  }
+
+  function sellPlayer(st, pid, preis) {
+    const uc = st.clubs[st.userClub];
+    const sq = st.squadMap[st.userClub];
+    const idx = sq.findIndex(p => p.id === pid);
+    if (idx < 0) return { ok: false, msg: 'Spieler nicht im Kader.' };
+    const p = sq[idx];
+    if (sq.length <= 16) return { ok: false, msg: 'Kader wäre zu klein (mind. 17 Spieler).' };
+    // KI-Käufer finden
+    const buyers = ['BL', 'BL2', 'L3'].flatMap(l => st.ligaTeams[l]).filter(id => id !== st.userClub);
+    const buyer = buyers[Math.floor(FM.__rng() * buyers.length)];
+    const fee = Math.round(preis / 10000) * 10000;
+    uc.budget += fee;
+    sq.splice(idx, 1);
+    st.squadMap[buyer].push(p);
+    p.verein = buyer;
+    st.transfermarkt = st.transfermarkt.filter(e => e.pid !== p.id);
+    msg(st, 'Abgang: ' + p.name + ' wechselt zu ' + st.clubs[buyer].name + ' (' + fee.toLocaleString('de-DE') + ' €).', 'transfer');
+    return { ok: true, msg: p.name + ' verkauft.' };
+  }
+
+  /* ---------------- Nachrichten ---------------- */
+  function msg(st, text, typ) {
+    st.nachrichten.unshift({ tag: tagStr(st), text, typ: typ || 'info' });
+    if (st.nachrichten.length > 60) st.nachrichten.pop();
+  }
+  function tagStr(st) { return 'S' + st.saison + ' · ST' + st.spieltag; }
+
+  /* ---------------- Spieltag abspielen ---------------- */
+  const CUP_AT = [2, 7, 12, 17, 22, 26]; // nach diesen Ligaspieltagen
+
+  function playMatchday(st) {
+    const rng = FM.__rng;
+    const results = { liga: {}, cup: null };
+    // Liga
+    for (const l of ['BL', 'BL2', 'L3']) {
+      const rows = st.spielplan[l];
+      if (st.spieltag >= rows.length) continue;
+      const res = [];
+      for (const m of rows[st.spieltag]) {
+        if (m.h === null) continue;
+        const r = simMatch(st, m.h, m.a);
+        st.ergebnisse[l][st.spieltag].push(r);
+        res.push(r);
+      }
+      results.liga[l] = res;
+    }
+    // Pokal nach bestimmten Spieltagen
+    if (CUP_AT.includes(st.spieltag) && st.cup) {
+      const cup = st.cup;
+      const cur = cup.rounds[cup.rounds.length - 1];
+      const played = [];
+      for (const m of cur) {
+        if (m.gespielt) continue;
+        const r = simMatch(st, m.h, m.a);
+        m.toreH = r.toreH; m.toreA = r.toreA; m.gespielt = true;
+        if (r.toreH === r.toreA) {
+          m.sieger = rng() < 0.5 ? m.h : m.a;
+          m.nachElfmeter = true;
+        }
+        played.push(r);
+      }
+      results.cup = played;
+      if (cur.every(m => m.gespielt)) {
+        if (cup.rounds.length < 6 && cur.length > 1) cupNextRound(st, rng);
+      }
+    }
+    // Gehälter & Finanzen (wöchentlich)
+    finances(st);
+    // Verletzungen/Gelbsperren abklingen
+    for (const l of ['BL', 'BL2', 'L3']) for (const id of st.ligaTeams[l]) {
+      for (const p of st.squadMap[id]) {
+        if (p.verletzt > 0) p.verletzt--;
+        if (p.gesperrt > 0) p.gesperrt--;
+        p.fitness = clamp(p.fitness + rint(FM.__rng, 20, 28), 0, 100);
+        applyTraining(st, p);
+      }
+    }
+    st.spieltag++;
+    if (FM.__rng() < 0.18) refreshTransfermarkt(st, FM.__rng);
+    updateTabellen(st);
+    checkBoard(st);
+    if (st.spieltag >= seasonLength(st)) {
+      st.phase = 'saisonEnde';
+    }
+    return results;
+  }
+
+  function seasonLength(st) {
+    return Math.max(...['BL', 'BL2', 'L3'].map(l => st.spielplan[l].length));
+  }
+  FM.seasonLength = seasonLength;
+
+  function applyTraining(st, p) {
+    const t = st.training;
+    if (p.verletzt > 0) return;
+    const chance = p.alter <= 23 ? 0.16 : p.alter <= 29 ? 0.09 : 0.04;
+    let attr = null;
+    if (t === 'Ausdauer') attr = 'kondition';
+    else if (t === 'Zweikampf') attr = 'zweikampf';
+    else if (t === 'Technik') attr = 'technik';
+    else if (t === 'Passspiel') attr = 'pass';
+    else if (t === 'Abschluss') attr = 'abschluss';
+    else if (t === 'Sprint') attr = 'tempo';
+    if (attr && FM.__rng() < chance) p.attrs[attr] = clamp(p.attrs[attr] + 1, 20, 99);
+    p.marktwert = marktwert(p);
+  }
+
+  function finances(st) {
+    for (const l of ['BL', 'BL2', 'L3']) {
+      for (const id of st.ligaTeams[l]) {
+        const c = st.clubs[id];
+        const sq = st.squadMap[id];
+        const wages = sq.reduce((s, p) => s + p.gehalt, 0);
+        c.gehaltSumme = wages;
+        const merch = Math.round(c.fans * (c.liga === 'BL' ? 900 : c.liga === 'BL2' ? 400 : 160));
+        const staff = Math.round(wages * 0.22);
+        const tv = Math.round(c.tvEinnahmen / 34);
+        let delta = tv + merch - wages - staff;
+        c.geld += delta;
+        c._letzteWoche = { tv, merch, wages, staff, delta };
+        if (c.geld < 0) {
+          c.geld += Math.max(0, c.budget); c.budget = 0;
+          if (c.geld < 0) msg(st, c.name + ' ist zahlungsunfähig!', 'warnung');
+        }
+      }
+    }
+  }
+
+  function updateTabellen(st) {
+    for (const l of ['BL', 'BL2', 'L3']) st.tabellen[l] = computeTable(st, l);
+  }
+
+  function checkBoard(st) {
+    const tab = st.tabellen[st.clubs[st.userClub].liga];
+    if (!tab) return;
+    const rank = tab.findIndex(t => t.id === st.userClub) + 1;
+    const ziel = st.board.ziel;
+    const lt = st.spieltag / seasonLength(st);
+    if (lt < 0.1) return;
+    let d = 0;
+    if (rank < ziel) d = +1.2; else if (rank > ziel + 2) d = -1.4; else if (rank > ziel) d = -0.4;
+    st.board.vertrauen = clamp(st.board.vertrauen + d, 0, 100);
+    if (st.board.vertrauen <= 0) st.phase = 'entlassen';
+  }
+
+  /* ---------------- Saisonende / Auf- und Abstieg ---------------- */
+  function endSeason(st) {
+    const rng = FM.__rng;
+    const hist = [];
+    for (const l of ['BL', 'BL2', 'L3']) {
+      const tab = st.tabellen[l];
+      hist.push({ liga: l, tabelle: tab.map(t => ({ id: t.id, pkt: t.pkt, tf: t.tf, ta: ta_(st, l, t) })) });
+    }
+    function ta_(st, l, t) { return t.tf - t.ta; }
+    const auf = {}, ab = {}, relo = [];
+    const tBL = st.tabellen.BL, t2 = st.tabellen.BL2, t3 = st.tabellen.L3;
+    // Meister etc.
+    st.meister = { BL: st.clubs[tBL[0].id].name, BL2: st.clubs[t2[0].id].name, L3: st.clubs[t3[0].id].name };
+    // Relegation: BL16 vs 2.BL3, 2.BL16 vs 3.L3
+    relo.push({ h: tBL[15].id, a: t2[2].id, beschr: 'Relegation 1. BL', liga: 'BL' });
+    relo.push({ h: t2[15].id, a: t3[2].id, beschr: 'Relegation 2. BL', liga: 'BL2' });
+    // Playoffs (Hin+Rück)
+    st.relegation = relo.map(r => {
+      const m1 = simMatch(st, r.h, r.a);
+      const m2 = simMatch(st, r.a, r.h);
+      const agg1 = m1.toreH - m1.toreA, agg2 = m2.toreA - m2.toreH;
+      let sieger, siegerName;
+      if (agg1 + agg2 > 0) sieger = r.h;
+      else if (agg1 + agg2 < 0) sieger = r.a;
+      else sieger = rng() < 0.5 ? r.h : r.a;
+      return { beschr: r.beschr, hin: m1, rueck: m2, sieger, siegerName: st.clubs[sieger].name, gegner: [st.clubs[r.h].name, st.clubs[r.a].name] };
+    });
+    // Ligazugehörigkeit neu
+    // Direkt: 2.BL Platz 1-2 auf, 17-18 ab; 3.Liga Platz 1-2 auf, 18-20 ab (in Regionalliga, wird ersetzt)
+    const moves = [];
+    moves.push({ id: t2[0].id, to: 'BL' }); moves.push({ id: t2[1].id, to: 'BL' });
+    moves.push({ id: tBL[16].id, to: 'BL2' }); moves.push({ id: tBL[17].id, to: 'BL2' });
+    moves.push({ id: t3[0].id, to: 'BL2' }); moves.push({ id: t3[1].id, to: 'BL2' });
+    moves.push({ id: t2[16].id, to: 'L3' }); moves.push({ id: t2[17].id, to: 'L3' });
+    // Relegationssieger wechseln die Liga, Verlierer die andere
+    const relo1 = st.relegation[0], relo2 = st.relegation[1];
+    if (relo1.sieger === t2[2].id) { moves.push({ id: t2[2].id, to: 'BL' }); moves.push({ id: tBL[15].id, to: 'BL2' }); }
+    if (relo2.sieger === t3[2].id) { moves.push({ id: t3[2].id, to: 'BL2' }); moves.push({ id: t2[15].id, to: 'L3' }); }
+    // 3.Liga Absteiger -> fiktive Regionalliga-Vereine ersetzen
+    const ab3 = [t3[17].id, t3[18].id, t3[19].id];
+    for (const m of moves) { st.clubs[m.id].liga = m.to; }
+    st.ligaTeams = { BL: [], BL2: [], L3: [] };
+    for (const c of st.clubs) if (c.liga !== 'RL') st.ligaTeams[c.liga].push(c.id);
+    // 3 abgestiegene L3-Clubs durch neue ersetzen
+    ab3.forEach((id, i) => {
+      const c = st.clubs[id];
+      c.name = 'Aufsteiger Regionalliga ' + (i + 1) + ' ' + (st.saison + 1);
+      c.kurz = 'AU' + (i + 1); c.staerke = 40 + rint(rng, 0, 6); c.liga = 'L3';
+      c.kapazitaet = rint(rng, 5000, 15000);
+      st.squadMap[id] = genSquad(rng, c.staerke, 19);
+    });
+    // Pokal neu (alte fiktive Regionalliga-Vereine entfernen)
+    st.clubs = st.clubs.filter(c => c.liga !== 'RL');
+    for (const k of Object.keys(st.squadMap)) if (Number(k) >= 56) delete st.squadMap[k];
+    st.cup = initCup(st, rng);
+    // Spielerentwicklung, Alter, Ruhestand, Verträge, Youth
+    for (const l of ['BL', 'BL2', 'L3']) for (const id of st.ligaTeams[l]) {
+      const sq = st.squadMap[id];
+      for (const p of sq.slice()) {
+        p.alter++;
+        p.gelbSaison = 0; p.gelb = 0; p.rot = 0; p.tore = 0; p.assists = 0; p.spiele = 0; p.verletzt = 0; p.gesperrt = 0;
+        const growth = p.alter <= 23 ? rint(rng, 0, 4) : p.alter <= 29 ? rint(rng, 0, 2) : -rint(rng, 1, 4);
+        for (const a of D.ATTR) {
+          if (a === 'torwart') continue;
+          p.attrs[a] = clamp(p.attrs[a] + growth + rint(rng, -1, 1), 20, 99);
+        }
+        p.marktwert = marktwert(p);
+        p.vertrage--;
+        if (p.vertrage <= 0 && id !== st.userClub) p.vertrage = rint(rng, 1, 3);
+        if (p.alter >= 34 && rng() < 0.35 || p.alter >= 38) {
+          sq.splice(sq.indexOf(p), 1);
+          st.freie = st.freie.filter(x => x.id !== p.id);
+        }
+      }
+      // Youth
+      const nYouth = 2 + (rng() < 0.5 ? 1 : 0);
+      for (let i = 0; i < nYouth; i++) sq.push(genPlayer(rng, st.clubs[id].staerke - 14, pick(rng, ['TW', 'AB', 'MI', 'ST']), 16, 18));
+      st.clubs[id].fans = clamp(st.clubs[id].fans + (id === st.userClub ? 0 : rint(rng, -3, 3)), 20, 99);
+    }
+    // Freie Spieler erneuern
+    st.freie = st.freie.filter(p => p.alter < 37);
+    for (let i = 0; i < 12; i++) {
+      const p = genPlayer(rng, 35 + rng() * 35, pick(rng, ['TW', 'AB', 'MI', 'ST']), 18, 30);
+      p.verein = null; st.freie.push(p);
+    }
+    // Saison hochzählen, Pläne neu
+    st.saison++;
+    st.spieltag = 0; st.phase = 'saison';
+    ['BL', 'BL2', 'L3'].forEach(l => {
+      st.spielplan[l] = roundRobin(st.ligaTeams[l]);
+      st.ergebnisse[l] = st.spielplan[l].map(() => []);
+    });
+    st.userClub = st.clubs[st.userClub].id;
+    if (!st.ligaTeams[st.clubs[st.userClub].liga].includes(st.userClub)) {
+      // sollte nicht passieren
+    }
+    st.board.ziel = boardZiel(st);
+    st.aufstellung = autoLineup(st, st.userClub, st.aufstellung.formation);
+    refreshTransfermarkt(st, rng);
+    updateTabellen(st);
+    finances(st);
+    return hist;
+  }
+
+  /* ---------------- Torjägerliste ---------------- */
+  function torjaeger(st, liga, n) {
+    const ids = st.ligaTeams[liga];
+    const list = [];
+    for (const id of ids) for (const p of st.squadMap[id]) {
+      if (p.tore > 0) list.push({ p, id });
+    }
+    return list.sort((a, b) => b.p.tore - a.p.tore || b.p.assists - a.p.assists).slice(0, n || 15);
+  }
+  FM.torjaeger = torjaeger;
+
+  /* ---------------- Save / Load ---------------- */
+  function saveGame(st) {
+    st.rngState = null;
+    return JSON.stringify(st);
+  }
+  function loadGame(json) {
+    const st = JSON.parse(json);
+    playerSeq = st.nextPid;
+    return st;
+  }
+
+  FM.newGame = newGame;
+  FM.simMatch = simMatch;
+  FM.autoLineup = autoLineup;
+  FM.teamStrength = teamStrength;
+  FM.ovr = ovr;
+  FM.marktwert = marktwert;
+  FM.refreshTransfermarkt = refreshTransfermarkt;
+  FM.buyPlayer = buyPlayer;
+  FM.sellPlayer = sellPlayer;
+  FM.playMatchday = playMatchday;
+  FM.endSeason = endSeason;
+  FM.saveGame = saveGame;
+  FM.loadGame = loadGame;
+  FM.msg = msg;
+  FM.mulberry32 = mulberry32;
+  FM.DIFF = DIFF;
+})(typeof window !== 'undefined' ? window : globalThis);

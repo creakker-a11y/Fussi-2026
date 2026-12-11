@@ -1,0 +1,64 @@
+const { JSDOM } = require('jsdom');
+const dom = new JSDOM('<!DOCTYPE html><html><body><div id="app"></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true });
+const w = dom.window;
+w.alert = () => {}; w.confirm = () => true;
+global.alert = w.alert; global.confirm = w.confirm;
+const intFns = [];
+w.setInterval = fn => { intFns.push(fn); return intFns.length - 1; };
+w.clearInterval = () => {};
+global.setInterval = w.setInterval; global.clearInterval = w.clearInterval;
+w.__tick = n => { for (let i = 0; i < n; i++) intFns.slice().forEach(f => { try { f(); } catch (e) { console.error('tick err', e.message); } }); };
+w.localStorage = { _s: {}, setItem(k,v){this._s[k]=v;}, getItem(k){return this._s[k]||null;}, removeItem(k){delete this._s[k];} };
+global.window = w; global.document = w.document;
+require('./js/data.js'); require('./js/engine.js'); require('./js/ui.js');
+const doc = w.document;
+
+const buttons0 = doc.querySelectorAll('#clubpick button');
+console.log('Startscreen-Vereine:', buttons0.length);
+buttons0[0].click();
+doc.getElementById('startbtn').click();
+console.log('Verein:', doc.querySelector('.club') ? doc.querySelector('.club').textContent : 'FEHLT');
+console.log('Tabs:', doc.querySelectorAll('#nav button').length);
+for (const b of Array.from(doc.querySelectorAll('#nav button'))) b.click();
+console.log('Tab-Wechsel ok');
+
+doc.querySelectorAll('#nav button')[1].click();
+const sellBtn = doc.querySelector('[data-sell]');
+if (sellBtn) { sellBtn.click(); const go = doc.getElementById('sellgo'); console.log('Verkaufsdialog:', !!go); if (go) go.click(); }
+
+doc.querySelectorAll('#nav button')[2].click();
+const auto = doc.getElementById('auto'); if (auto) auto.click();
+console.log('Auto-Aufstellung ok');
+
+doc.querySelectorAll('#nav button')[3].click();
+const buy = doc.querySelector('[data-buy]');
+console.log('Markt-Eintrag vorhanden:', !!buy);
+if (buy) { w.alert = m => console.log('alert:', m); buy.click(); }
+
+doc.querySelectorAll('#nav button')[0].click();
+for (let i = 0; i < 6; i++) {
+  const q = doc.getElementById('quickmd'); if (!q) break; q.click();
+  const c = doc.querySelector('.modal-bg .primary'); if (c) c.click();
+}
+console.log('6 Spieltage quicksim ok');
+
+const live = doc.getElementById('playmd');
+if (live) {
+  live.click();
+  console.log('Live-Modal offen:', !!doc.getElementById('livemodal'));
+  w.__tick(120);
+  const end = doc.getElementById('liveend');
+  console.log('Live beendet, Weiter aktiv:', end && !end.disabled);
+  if (end) end.click();
+  const c2 = doc.querySelector('.modal-bg .primary'); if (c2) c2.click();
+}
+
+for (let i = 0; i < 45; i++) {
+  const q = doc.getElementById('quickmd'); if (!q) break; q.click();
+  const c = doc.querySelector('.modal-bg .primary'); if (c) c.click();
+  if (doc.getElementById('nextseason')) break;
+}
+console.log('Saisonende-Screen:', !!doc.getElementById('nextseason'));
+if (doc.getElementById('nextseason')) doc.getElementById('nextseason').click();
+console.log('Neue Saison:', doc.querySelector('.topbar .meta') ? doc.querySelector('.topbar .meta').textContent.trim() : '?');
+console.log('>>> UI-SMOKE-TEST FERTIG');

@@ -1,0 +1,62 @@
+# ⚽ Fußballmanager 2026
+
+Ein deutscher Fußballmanager für die **1. Bundesliga, 2. Bundesliga und 3. Liga** (Saison 2025/26) im Stil der Klassiker **Anstoss** und **Bundesligamanager Hattrick**. Komplett offline als Browser-Spiel — keine Installation, kein Server, keine Anmeldung.
+
+## Starten
+
+Einfach `index.html` im Browser öffnen (Doppelklick genügt).
+
+Alternativ mit einem kleinen lokalen Server:
+
+```bash
+cd fussballmanager
+python3 -m http.server 8080
+# dann http://localhost:8080 öffnen
+```
+
+## Features
+
+- **56 echte Vereine** der Saison 2025/26 in drei Ligen (18/18/20) mit Spielstärken, Stadiongrößen und Fan-Basen
+- **Vollsimulierte Ligen**: Spieltage mit Live-Ticker (Tore, Karten, Verletzungen, minute-genau), Ø ~3,4 Tore/Spiel, realistischer Heimvorteil
+- **Kader-Management**: generierte Spieler mit 7 Attributen, Form, Fitness, Moral, Verletzungen, Sperren, Verträgen, Marktwerten und Potenzial
+- **Taktik**: 7 Formationen (4-4-2, 4-2-3-1, 3-5-2, …), Verhaltensweise (Offensiv/Defensiv/Konter), Pressing, automatische Aufstellung, handvergebene Positionen
+- **Training**: wöchentlicher Schwerpunkt (Sprint, Zweikampf, Abschluss, …), Entwicklung junger Spieler, Alterungsprozesse
+- **Transfermarkt**: KI-Vereine setzen Spieler auf die Liste, ablösefreie Spieler, Verkauf mit eigener Ablöseforderung, Transferbudget getrennt vom Vereinskonto
+- **Finanzen**: TV-Gelder nach Liga, Ticket-Einnahmen nach Zuschauern, Merchandising, Gehälter, Personal
+- **Vorstand**: Saisonziel je nach Verein und Schwierigkeit, Vertrauen, Entlassung bei dauerhaftem Misserfolg
+- **DFB-Pokal** mit 64 Teams (inkl. fiktiver Regionalligisten) über die Saison
+- **Auf- und Abstieg** wie in echt: direkte Auf-/Absteiger plus **Relegation** (Hin- und Rückspiel) zwischen 1./2. und 2./3. Liga
+- **Saisonwechsel**: Spieler werden älter, entwickeln sich oder beenden Karrieren, Nachwuchs rückt nach, neue Regionalliga-Aufsteiger in der 3. Liga
+- **Tabellen** mit Europapokal-/Relegations-/Abstiegszonen, Torjägerlisten, Spielplänen, Nachrichten
+- **Speichern/Laden** lokal im Browser (Automatik nach jedem Spieltag)
+- Drei Schwierigkeitsgrade: Amateur / Profi / Legende
+
+## Technik
+
+- Reines **HTML/CSS/JavaScript**, keine Abhängigkeiten, keine Build-Tools
+- Engine (`js/engine.js`) ist DOM-frei und headless testbar
+- Deterministischer Zufall (Seed-basiert) für reproduzierbare Tests
+
+## Tests
+
+```bash
+npm install        # nur für den UI-Test (jsdom)
+npm test           # Engine-Test: mehrere komplette Saisons headless
+npm run test:ui    # UI-Smoke-Test über jsdom
+```
+
+## Projektstruktur
+
+```
+index.html          Einstiegspunkt
+css/style.css       Dark-Theme-UI
+js/data.js          Vereine, Ligen, Formations- und Namenpools
+js/engine.js        Spiellogik: Simulation, Saison, Transfers, Finanzen
+js/ui.js            Alle Bildschirme und der Live-Spieltag
+test.js             Headless-Engine-Tests
+uitest.js           jsdom-UI-Smoke-Test
+```
+
+## Hinweis zu den Daten
+
+Die Vereine entsprechen dem Stand der Saison 2025/26. Kader und Spieler werden prozedural generiert (echte Spielerdaten wären aus Lizenzgründen und mangels Datenquelle nicht enthalten).

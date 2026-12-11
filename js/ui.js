@@ -1,0 +1,576 @@
+/* ============================================================
+   Fußballmanager 2026 – Benutzeroberfläche
+   ============================================================ */
+(function () {
+  'use strict';
+  const FM = window.FM;
+  const app = document.getElementById('app');
+  let G = null;
+  let tab = 'dashboard';
+  let pick = { club: null, diff: 'profi' };
+  let liveQueue = [], liveRes = null, liveMin = 0, liveTimer = null, liveDone = null;
+  let tabelleLiga = 'BL';
+
+  const $ = html => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const eur = n => n.toLocaleString('de-DE') + ' €';
+  const kurz = n => (n.length > 24 ? n.slice(0, 23) + '…' : n);
+
+  function save() { try { localStorage.setItem('fm2026_save', FM.saveGame(G)); } catch (e) {} }
+  function load() {
+    try {
+      const j = localStorage.getItem('fm2026_save');
+      if (j) { G = FM.loadGame(j); FM.__rng = FM.mulberry32(Date.now() >>> 0); return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  /* ---------------- Start ---------------- */
+  function renderStart() {
+    app.innerHTML = `
+      <div class="start-hero">
+        <h1>⚽ Fußballmanager 2026</h1>
+        <p>1. Bundesliga · 2. Bundesliga · 3. Liga · DFB-Pokal · Relegation<br>
+        Im Stil der Klassiker Anstoss &amp; Bundesligamanager Hattrick</p>
+        <h2>Verein wählen</h2>
+        <div class="clubpick" id="clubpick"></div>
+        <div class="optrow">
+          <label>Schwierigkeit:
+            <select id="diffsel">
+              <option value="amateur">Amateur (großzügig)</option>
+              <option value="profi" selected>Profi</option>
+              <option value="legende">Legende (gnadenlos)</option>
+            </select>
+          </label>
+          <button class="primary" id="startbtn" disabled>Karriere starten</button>
+          <button id="loadbtn">Spielstand laden</button>
+        </div>
+      </div>`;
+    const cp = document.getElementById('clubpick');
+    FM.VEREINE.forEach((v, i) => {
+      const b = $(`<button><b>${esc(v[0])}</b><br><span class="lg">${esc(FM.LIGEN[v[2]].name)} · ${esc(v[5])}</span></button>`);
+      b.onclick = () => {
+        pick.club = i;
+        cp.querySelectorAll('button').forEach(x => x.classList.remove('sel'));
+        b.classList.add('sel');
+        document.getElementById('startbtn').disabled = false;
+      };
+      cp.appendChild(b);
+    });
+    document.getElementById('diffsel').onchange = e => pick.diff = e.target.value;
+    document.getElementById('startbtn').onclick = () => {
+      G = FM.newGame(pick.club, pick.diff, (Date.now() ^ (Math.random() * 1e9)) >>> 0);
+      FM.__rng = FM.mulberry32((Date.now() + 7) >>> 0);
+      tab = 'dashboard';
+      save();
+      render();
+    };
+    document.getElementById('loadbtn').onclick = () => { if (!load()) alert('Kein Spielstand gefunden.'); else render(); };
+  }
+
+  /* ---------------- Hauptgerüst ---------------- */
+  const TABS = [
+    ['dashboard', 'Übersicht'], ['kader', 'Kader'], ['taktik', 'Taktik & Training'],
+    ['transfer', 'Transfermarkt'], ['tabelle', 'Tabellen'], ['spielplan', 'Spielplan'],
+    ['pokal', 'Pokal'], ['statistik', 'Statistik'], ['finanzen', 'Finanzen']
+  ];
+
+  function render() {
+    if (!G) return renderStart();
+    if (G.phase === 'entlassen') return renderEntlassen();
+    if (G.phase === 'saisonEnde') return renderSaisonEnde();
+    const c = G.clubs[G.userClub];
+    const trust = G.board.vertrauen;
+    const mdLen = G.spielplan[c.liga].length;
+    app.innerHTML = `
+      <div class="topbar">
+        <div><div class="club">${esc(c.name)}</div>
+        <div class="meta">${esc(FM.LIGEN[c.liga].name)} · Saison ${G.saison}/${String(G.saison + 1).slice(2)} · Spieltag ${Math.min(G.spieltag + 1, mdLen)} von ${mdLen}</div></div>
+        <div class="kpis">
+          <div class="kpi"><div class="l">Konto</div><div class="v money">${eur(c.geld)}</div></div>
+          <div class="kpi"><div class="l">Transferbudget</div><div class="v money">${eur(c.budget)}</div></div>
+          <div class="kpi"><div class="l">Platz / Ziel</div><div class="v">${aktPlatz()} / ${G.board.ziel}</div></div>
+          <div class="kpi"><div class="l">Vertrauen</div><div class="v ${trust > 40 ? 'ok' : 'bad'}">${trust}%</div></div>
+        </div>
+      </div>
+      <div class="matchday-bar">
+        <button class="primary" id="playmd">▶ Spieltag spielen</button>
+        <button id="quickmd">⏩ Schnellsimulation</button>
+        <span class="next" id="nextmatch"></span>
+        <span style="margin-left:auto"></span>
+        <button id="savebtn">💾 Speichern</button>
+        <button class="danger" id="quitbtn">Karriere beenden</button>
+      </div>
+      <div class="nav" id="nav"></div>
+      <div id="content"></div>
+      <footer>Fußballmanager 2026 — Offline-Einzelspieler. Spielstand wird automatisch lokal gespeichert.</footer>`;
+    const nav = document.getElementById('nav');
+    TABS.forEach(([id, label]) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      if (tab === id) b.classList.add('active');
+      b.onclick = () => { tab = id; render(); };
+      nav.appendChild(b);
+    });
+    document.getElementById('savebtn').onclick = () => { save(); flash('Spielstand gespeichert.'); };
+    document.getElementById('quitbtn').onclick = () => {
+      if (confirm('Karriere wirklich beenden? Der Spielstand wird gelöscht.')) {
+        localStorage.removeItem('fm2026_save'); G = null; renderStart();
+      }
+    };
+    document.getElementById('nextmatch').textContent = naechstesSpielText();
+    document.getElementById('playmd').onclick = () => playMD(false);
+    document.getElementById('quickmd').onclick = () => playMD(true);
+    renderTab();
+  }
+
+  function flash(text) {
+    const n = document.querySelector('#nextmatch');
+    if (n) n.textContent = text;
+    setTimeout(render, 900);
+  }
+
+  function aktPlatz() {
+    const t = G.tabellen[G.clubs[G.userClub].liga];
+    if (!t || !t.length) return '–';
+    const r = t.findIndex(x => x.id === G.userClub) + 1;
+    return r > 0 ? r : '–';
+  }
+
+  function naechstesSpielText() {
+    const l = G.clubs[G.userClub].liga;
+    const rows = G.spielplan[l];
+    if (G.spieltag >= rows.length) return 'Saison beendet';
+    const m = rows[G.spieltag].find(x => x.h === G.userClub || x.a === G.userClub);
+    if (!m) return 'Spielfrei';
+    const opp = G.clubs[m.h === G.userClub ? m.a : m.h];
+    return 'Nächster Gegner: ' + opp.name + (m.h === G.userClub ? ' (Heim)' : ' (Auswärts)');
+  }
+
+  /* ---------------- Spieltag ---------------- */
+  function playMD(quick) {
+    const res = FM.playMatchday(G);
+    save();
+    const userMatches = [];
+    const liga = G.clubs[G.userClub].liga;
+    if (res.liga[liga]) {
+      const um = res.liga[liga].find(r => r.h === G.userClub || r.a === G.userClub);
+      if (um) userMatches.push(um);
+    }
+    if (res.cup) {
+      const um = res.cup.find(r => r.h === G.userClub || r.a === G.userClub);
+      if (um) userMatches.push(um);
+    }
+    if (quick || userMatches.length === 0) {
+      render();
+      showResults(res, userMatches);
+      return;
+    }
+    liveQueue = userMatches;
+    liveDone = () => { render(); showResults(res, userMatches); };
+    startLive();
+  }
+
+  function startLive() {
+    liveRes = liveQueue.shift();
+    liveMin = 0;
+    const c = G.clubs[G.userClub];
+    app.insertAdjacentHTML('beforeend', `<div class="modal-bg" id="livemodal"><div class="modal">
+      <h2>${liveRes.h === G.userClub || liveRes.a === G.userClub ? esc(c.kurz) + ' live' : 'Live'}</h2>
+      <div class="live-teams"><span>${esc(G.clubs[liveRes.h].name)}</span><span>${esc(G.clubs[liveRes.a].name)}</span></div>
+      <div class="live-score" id="livescore">0 : 0</div>
+      <div class="live-min" id="livemin">0'</div>
+      <div class="live-events" id="liveevents"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+        <button id="livespeed">⏩ Schneller</button>
+        <button class="primary" id="liveend" disabled>Weiter</button>
+      </div>
+    </div></div>`);
+    let speed = 90;
+    document.getElementById('livespeed').onclick = () => { speed = Math.max(15, speed / 3); };
+    const finalMin = 94;
+    liveTimer = setInterval(() => {
+      liveMin++;
+      const shown = liveRes.events.filter(e => e.min <= liveMin);
+      const torEvents = shown.filter(e => e.typ === 'tor');
+      const scoreH = torEvents.filter(e => e.team === liveRes.h).length;
+      const scoreA = torEvents.filter(e => e.team === liveRes.a).length;
+      document.getElementById('livescore').textContent = scoreH + ' : ' + scoreA;
+      document.getElementById('livemin').textContent = liveMin + "'";
+      const ev = shown[shown.length - 1];
+      if (ev && ev.min === liveMin) {
+        const d = document.createElement('div');
+        const txt = ev.typ === 'tor' ? '⚽ TOR für ' + G.clubs[ev.team].kurz + '! ' + esc(ev.name) + (ev.assist ? ' (Vorlage: ' + esc(ev.assist) + ')' : '') + ' — ' + ev.stand
+          : ev.typ === 'gelb' ? '🟨 Gelbe Karte: ' + esc(ev.name)
+          : ev.typ === 'rot' ? '🟥 Rote Karte: ' + esc(ev.name)
+          : '🚑 Verletzung: ' + esc(ev.name) + ' (' + ev.wochen + ' Wo.)';
+        d.className = 'ev ' + ev.typ;
+        d.innerHTML = `<span class="m">${ev.min}'</span> ${txt}`;
+        const box = document.getElementById('liveevents');
+        box.prepend(d);
+      }
+      if (liveMin >= finalMin) {
+        clearInterval(liveTimer);
+        document.getElementById('liveend').disabled = false;
+        document.getElementById('livespeed').disabled = true;
+      }
+    }, speed);
+    document.getElementById('liveend').onclick = () => {
+      document.getElementById('livemodal').remove();
+      if (liveQueue.length) startLive();
+      else if (liveDone) liveDone();
+    };
+  }
+
+  function showResults(res, userMatches) {
+    const mine = new Set(userMatches.map(r => r.h + '-' + r.a));
+    let html = `<div class="modal-bg"><div class="modal"><h2>Ergebnisse Spieltag ${G.spieltag}</h2>`;
+    for (const l of ['BL', 'BL2', 'L3']) {
+      if (!res.liga[l] || !res.liga[l].length) continue;
+      html += `<h3>${esc(FM.LIGEN[l].name)}</h3><div class="results-list">`;
+      res.liga[l].forEach(r => {
+        const mine2 = r.h === G.userClub || r.a === G.userClub;
+        html += `<div class="resline ${mine2 ? 'mine' : ''}"><span>${esc(G.clubs[r.h].kurz)}</span><span class="num">${r.toreH}:${r.toreA}</span><span>${esc(G.clubs[r.a].kurz)}</span></div>`;
+      });
+      html += `</div>`;
+    }
+    if (res.cup && res.cup.length) {
+      html += `<h3>DFB-Pokal</h3><div class="results-list">`;
+      res.cup.forEach(r => {
+        const mine2 = r.h === G.userClub || r.a === G.userClub;
+        html += `<div class="resline ${mine2 ? 'mine' : ''}"><span>${esc(G.clubs[r.h].kurz)}</span><span class="num">${r.toreH}:${r.toreA}${r.nachElfmeter ? ' i.E.' : ''}</span><span>${esc(G.clubs[r.a].kurz)}</span></div>`;
+      });
+      html += `</div>`;
+    }
+    html += `<div style="text-align:right;margin-top:14px"><button class="primary" onclick="this.closest('.modal-bg').remove()">Schließen</button></div></div></div>`;
+    app.insertAdjacentHTML('beforeend', html);
+  }
+
+  /* ---------------- Tabs ---------------- */
+  function renderTab() {
+    const el = document.getElementById('content');
+    if (!el) return;
+    const fn = { dashboard: tabDashboard, kader: tabKader, taktik: tabTaktik, transfer: tabTransfer, tabelle: tabTabelle, spielplan: tabSpielplan, pokal: tabPokal, statistik: tabStatistik, finanzen: tabFinanzen }[tab];
+    el.innerHTML = '';
+    fn(el);
+  }
+
+  function tabDashboard(el) {
+    const l = G.clubs[G.userClub].liga;
+    const t = G.tabellen[l] || FM.computeTable(G, l);
+    const rank = t.findIndex(x => x.id === G.userClub) + 1;
+    const rows = G.spielplan[l];
+    const m = G.spieltag < rows.length ? rows[G.spieltag].find(x => x.h === G.userClub || x.a === G.userClub) : null;
+    const myTeam = FM.teamStrength(G, G.userClub, true);
+    let geg = '';
+    if (m) {
+      const oid = m.h === G.userClub ? m.a : m.h;
+      const o = FM.teamStrength(G, oid, false);
+      geg = `<div class="panel"><h2>Nächster Spieltag</h2>
+        <div style="display:flex;gap:30px;align-items:center;flex-wrap:wrap">
+          <div><b>${esc(G.clubs[G.userClub].name)}</b><br>Teamstärke ${Math.round(myTeam.mi)} / Abwehr ${Math.round(myTeam.ab)} / Sturm ${Math.round(myTeam.st)}</div>
+          <div style="font-size:22px;color:var(--muted)">vs</div>
+          <div><b>${esc(G.clubs[oid].name)}</b> ${m.h === G.userClub ? '(Gast)' : '(Heim)'}<br>Teamstärke ${Math.round(o.mi)} / Abwehr ${Math.round(o.ab)} / Sturm ${Math.round(o.st)}</div>
+        </div></div>`;
+    }
+    const best = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a)).slice(0, 5);
+    const topscorer = G.squadMap[G.userClub].slice().sort((a, b) => b.tore - a.tore).slice(0, 5);
+    el.innerHTML = `
+      ${geg}
+      <div class="grid2">
+        <div class="panel"><h2>Verein &amp; Vorstand</h2>
+          <table>
+            <tr><td>Liga</td><td>${esc(FM.LIGEN[l].name)}</td></tr>
+            <tr><td>Tabellenplatz</td><td><b>${rank || '–'}</b> von ${t.length}</td></tr>
+            <tr><td>Saisonziel des Vorstands</td><td>Platz ${G.board.ziel} oder besser</td></tr>
+            <tr><td>Vertrauen</td><td><span class="progress"><i style="width:${G.board.vertrauen}%;background:${G.board.vertrauen > 40 ? 'var(--accent)' : 'var(--danger)'}"></i></span> ${G.board.vertrauen}%</td></tr>
+            <tr><td>Fans</td><td>${G.clubs[G.userClub].fans}/100</td></tr>
+            <tr><td>Stadion</td><td>${G.clubs[G.userClub].kapazitaet.toLocaleString('de-DE')} Plätze</td></tr>
+          </table>
+        </div>
+        <div class="panel"><h2>Nachrichten</h2>
+          <div style="max-height:260px;overflow-y:auto">
+            ${G.nachrichten.slice(0, 12).map(n => `<div class="msg ${n.typ}">${esc(n.text)}<br><span class="d">${esc(n.tag)}</span></div>`).join('') || '<i>Keine Nachrichten.</i>'}
+          </div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="panel"><h2>Beste Spieler</h2><table>
+          ${best.map(p => `<tr><td>${esc(p.name)}</td><td>${p.pos}</td><td class="num"><b>${FM.ovr(p)}</b></td></tr>`).join('')}
+        </table></div>
+        <div class="panel"><h2>Interne Torschützen</h2><table>
+          ${topscorer.map(p => `<tr><td>${esc(p.name)}</td><td class="num">${p.tore} Tore / ${p.assists} Assists</td></tr>`).join('')}
+        </table></div>
+      </div>`;
+  }
+
+  function statusBadge(p) {
+    if (p.verletzt > 0) return `<span class="badge b-verl">🚑 ${p.verletzt} Wo.</span>`;
+    if (p.gesperrt > 0) return `<span class="badge b-gesp">🚫 ${p.gesperrt} Spielt.</span>`;
+    return '';
+  }
+
+  function tabKader(el) {
+    const sq = G.squadMap[G.userClub].slice().sort((a, b) => a.pos.localeCompare(b.pos) || FM.ovr(b) - FM.ovr(a));
+    el.innerHTML = `<div class="panel"><h2>Kader (${sq.length} Spieler)</h2>
+      <div class="tab-wrap"><table>
+        <tr><th>Name</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th>Attribute</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
+        ${sq.map(p => {
+          const a = p.attrs;
+          return `<tr><td><b>${esc(p.name)}</b> <span style="color:var(--muted)">${esc(p.nation)}</span></td>
+            <td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
+            <td><div class="attrbars"><span title="Tempo">${a.tempo}</span><span title="Abschluss">${a.abschluss}</span><span title="Passspiel">${a.pass}</span><span title="Zweikampf">${a.zweikampf}</span><span title="Technik">${a.technik}</span><span title="Kondition">${a.kondition}</span></div></td>
+            <td class="num">${formBar(p.form)}</td><td class="num">${fitBar(p.fitness)}</td>
+            <td>${statusBadge(p)}</td>
+            <td class="num">${eur(p.marktwert)}</td><td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td>
+            <td><button class="danger" data-sell="${p.id}">Verkaufen</button></td></tr>`;
+        }).join('')}
+      </table></div></div>`;
+    el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sellDialog(Number(b.dataset.sell)));
+  }
+
+  function formBar(f) {
+    const col = f >= 65 ? 'var(--accent)' : f >= 40 ? 'var(--warn)' : 'var(--danger)';
+    return `<span class="progress"><i style="width:${f}%;background:${col}"></i></span>`;
+  }
+  function fitBar(f) {
+    const col = f >= 75 ? 'var(--accent)' : f >= 50 ? 'var(--warn)' : 'var(--danger)';
+    return `<span class="progress"><i style="width:${f}%;background:${col}"></i></span>`;
+  }
+
+  function sellDialog(pid) {
+    const p = G.squadMap[G.userClub].find(x => x.id === pid);
+    if (!p) return;
+    const vorschlag = Math.round(p.marktwert * 0.9 / 10000) * 10000;
+    app.insertAdjacentHTML('beforeend', `<div class="modal-bg" id="selldlg"><div class="modal">
+      <h2>Spieler verkaufen</h2>
+      <p><b>${esc(p.name)}</b> (${p.pos}, ${p.alter} J., Stärke ${FM.ovr(p)})<br>Marktwert: ${eur(p.marktwert)}</p>
+      <p style="margin:12px 0">Forderte Ablöse (€): <input id="sellprice" type="number" value="${vorschlag}" step="10000" style="width:160px"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button onclick="this.closest('.modal-bg').remove()">Abbrechen</button>
+        <button class="primary" id="sellgo">Anbieten</button>
+      </div></div></div>`);
+    document.getElementById('sellgo').onclick = () => {
+      const preis = Number(document.getElementById('sellprice').value);
+      const r = FM.sellPlayer(G, pid, preis);
+      document.getElementById('selldlg').remove();
+      save();
+      alert(r.msg);
+      render();
+    };
+  }
+
+  function tabTaktik(el) {
+    const A = G.aufstellung;
+    const sq = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a));
+    const strength = FM.teamStrength(G, G.userClub, true);
+    el.innerHTML = `<div class="grid2">
+      <div class="panel"><h2>Aufstellung</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <label>Formation: <select id="formation">${Object.keys(FM.FORMATIONEN).map(f => `<option ${f === A.formation ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+          <label>Taktik: <select id="taktik">${FM.TAKTIK.map(t => `<option ${t === A.taktik ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+          <label>Pressing: <select id="presse">${FM.PRESSE.map(t => `<option ${t === A.presse ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+          <button id="auto">Automatisch</button>
+        </div>
+        <div class="slot-table">
+          ${A.slots.map((s, i) => {
+            const p = s.pid != null ? sq.find(x => x.id === s.pid) : null;
+            const opts = sq.map(x => {
+              const fit = FM.slotFit(x, s.pos);
+              const warn = fit < 100 ? ' ⚠' : '';
+              return `<option value="${x.id}" ${p && x.id === p.id ? 'selected' : ''}>${esc(x.name)} (${x.pos}, ${FM.ovr(x)}${warn})</option>`;
+            }).join('');
+            return `<div class="slot-row"><span class="pos">${esc(s.rolle)}</span><select data-slot="${i}"><option value="">— leer —</option>${opts}</select></div>`;
+          }).join('')}
+        </div>
+        <p style="margin-top:10px;color:var(--muted)">Teamstärke: TW ${Math.round(strength.tw)} · Abwehr ${Math.round(strength.ab)} · Mittelfeld ${Math.round(strength.mi)} · Sturm ${Math.round(strength.st)}</p>
+      </div>
+      <div class="panel"><h2>Training</h2>
+        <p style="margin-bottom:10px;color:var(--muted)">Wöchentlicher Trainingsschwerpunkt. Junge Spieler entwickeln sich schneller, ältere langsamer. Harte Einheiten erhöhen das Verletzungsrisiko nicht — aber jedes Spiel kostet Fitness.</p>
+        <label>Schwerpunkt: <select id="training">${FM.TRAINING.map(t => `<option ${t === G.training ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <h3>Verletztenliste</h3>
+        ${G.squadMap[G.userClub].filter(p => p.verletzt > 0).map(p => `<div class="msg">🚑 ${esc(p.name)} — ${p.verletzt} Woche(n)</div>`).join('') || '<i>Niemand verletzt.</i>'}
+        <h3>Gesperrte</h3>
+        ${G.squadMap[G.userClub].filter(p => p.gesperrt > 0).map(p => `<div class="msg">🚫 ${esc(p.name)} — ${p.gesperrt} Spieltag(e)</div>`).join('') || '<i>Niemand gesperrt.</i>'}
+      </div>
+    </div>`;
+    document.getElementById('formation').onchange = e => {
+      G.aufstellung = FM.autoLineup(G, G.userClub, e.target.value);
+      render();
+    };
+    document.getElementById('taktik').onchange = e => { A.taktik = e.target.value; save(); };
+    document.getElementById('presse').onchange = e => { A.presse = e.target.value; save(); };
+    document.getElementById('training').onchange = e => { G.training = e.target.value; save(); };
+    document.getElementById('auto').onclick = () => {
+      G.aufstellung = FM.autoLineup(G, G.userClub, A.formation);
+      render();
+    };
+    el.querySelectorAll('[data-slot]').forEach(sel => sel.onchange = () => {
+      const i = Number(sel.dataset.slot);
+      A.slots[i].pid = sel.value === '' ? null : Number(sel.value);
+      save(); render();
+    });
+  }
+
+  function tabTransfer(el) {
+    const c = G.clubs[G.userClub];
+    const markt = G.transfermarkt
+      .map(e => ({ e, p: e.clubId != null ? G.squadMap[e.clubId].find(x => x.id === e.pid) : G.freie.find(x => x.id === e.pid) }))
+      .filter(x => x.p)
+      .sort((a, b) => (b.p.marktwert - a.p.marktwert));
+    el.innerHTML = `<div class="panel"><h2>Transfermarkt</h2>
+      <p style="margin-bottom:10px">Transferbudget: <b style="color:var(--gold)">${eur(c.budget)}</b> · Wechselperiode: ganzjährig (Wintertransfer-Stopp ab Spieltag 30)</p>
+      <div class="tab-wrap"><table>
+        <tr><th>Name</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Potenzial</th><th>Verein</th><th class="num">Ablöse</th><th class="num">Gehalt/Wo</th><th></th></tr>
+        ${markt.map(({ e, p }) => {
+          const tooYoung = G.spieltag >= 30 && e.clubId != null;
+          return `<tr><td><b>${esc(p.name)}</b> ${statusBadge(p)}</td><td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td><td class="num">${p.talent}</td>
+            <td>${e.clubId != null ? esc(G.clubs[e.clubId].kurz) : '<span class="badge b-elo">ablösefrei</span>'}</td>
+            <td class="num">${e.preis ? eur(e.preis) : '—'}</td><td class="num">${eur(p.gehalt)}</td>
+            <td>${tooYoung ? '<i>winter</i>' : `<button class="primary" data-buy="${e.pid}">Kaufen</button>`}</td></tr>`;
+        }).join('') || '<tr><td colspan="9"><i>Der Markt ist leer.</i></td></tr>'}
+      </table></div></div>`;
+    el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+      const entry = G.transfermarkt.find(e => e.pid === Number(b.dataset.buy));
+      if (!entry) return;
+      const r = FM.buyPlayer(G, entry);
+      save();
+      alert(r.msg);
+      render();
+    });
+  }
+
+  function tabTabelle(el) {
+    el.innerHTML = `<div class="panel"><h2>Tabellen</h2>
+      <div class="nav" id="lignesel">${['BL', 'BL2', 'L3'].map(l => `<button data-l="${l}" class="${l === tabelleLiga ? 'active' : ''}">${FM.LIGEN[l].name}</button>`).join('')}</div>
+      <div id="ligatable"></div></div>`;
+    el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { tabelleLiga = b.dataset.l; renderTab(); });
+    const l = tabelleLiga;
+    const t = G.tabellen[l] || FM.computeTable(G, l);
+    const n = t.length;
+    const zone = i => {
+      i = i + 1;
+      if (l === 'BL') return i <= 4 ? '<span class="badge b-auf">CL</span>' : i <= 6 ? '<span class="badge b-elo">EL</span>' : i === 16 ? '<span class="badge b-relo">RELO</span>' : i >= 17 ? '<span class="badge b-ab">AB</span>' : '';
+      if (l === 'BL2') return i <= 2 ? '<span class="badge b-auf">AUF</span>' : i === 3 ? '<span class="badge b-elo">RELO</span>' : i === 16 ? '<span class="badge b-relo">RELO</span>' : i >= 17 ? '<span class="badge b-ab">AB</span>' : '';
+      return i <= 2 ? '<span class="badge b-auf">AUF</span>' : i === 3 ? '<span class="badge b-elo">RELO</span>' : i >= n - 2 ? '<span class="badge b-ab">AB</span>' : '';
+    };
+    document.getElementById('ligatable').innerHTML = `<div class="tab-wrap"><table>
+      <tr><th>#</th><th>Verein</th><th class="num">Sp</th><th class="num">S</th><th class="num">U</th><th class="num">N</th><th class="num">Tore</th><th class="num">Diff</th><th class="num">Pkt</th><th></th></tr>
+      ${t.map((r, i) => `<tr class="${r.id === G.userClub ? 'hl' : ''}">
+        <td class="num">${i + 1}</td><td><b>${esc(G.clubs[r.id].name)}</b></td>
+        <td class="num">${r.sp}</td><td class="num">${r.s}</td><td class="num">${r.u}</td><td class="num">${r.n}</td>
+        <td class="num">${r.tf}:${r.ta}</td><td class="num">${r.tf - r.ta > 0 ? '+' : ''}${r.tf - r.ta}</td>
+        <td class="num"><b>${r.pkt}</b></td><td>${zone(i)}</td></tr>`).join('')}
+    </table></div>`;
+  }
+
+  function tabSpielplan(el) {
+    const l = G.clubs[G.userClub].liga;
+    const rows = G.spielplan[l];
+    let out = '';
+    rows.forEach((md, i) => {
+      const mine = md.find(x => x.h === G.userClub || x.a === G.userClub);
+      const played = G.ergebnisse[l][i] && G.ergebnisse[l][i].length;
+      const res = played ? G.ergebnisse[l][i].find(r => r.h === mine.h && r.a === mine.a) : null;
+      out += `<div class="resline ${mine.h === G.userClub || mine.a === G.userClub ? 'mine' : ''}" style="justify-content:space-between;border-bottom:1px solid var(--line)">
+        <span class="num" style="width:40px;color:var(--muted)">${i + 1}.</span>
+        <span style="flex:1">${esc(G.clubs[mine.h].name)} — ${esc(G.clubs[mine.a].name)}</span>
+        <span class="num" style="width:60px"><b>${res ? res.toreH + ' : ' + res.toreA : played ? 'live' : '–'}</b></span>
+      </div>`;
+    });
+    el.innerHTML = `<div class="panel"><h2>Spielplan ${esc(FM.LIGEN[l].name)}</h2><div class="tab-wrap">${out}</div></div>`;
+  }
+
+  function tabPokal(el) {
+    const cup = G.cup;
+    let out = '';
+    cup.rounds.forEach((round, ri) => {
+      out += `<h3>${esc(cup.rundennamen[ri] || 'Runde ' + (ri + 1))}</h3>`;
+      round.forEach(m => {
+        const done = m.gespielt;
+        const mine = m.h === G.userClub || m.a === G.userClub;
+        out += `<div class="resline ${mine ? 'mine' : ''}"><span>${esc(G.clubs[m.h].kurz)}</span><span class="num"><b>${done ? m.toreH + ' : ' + m.toreA + (m.nachElfmeter ? ' i.E.' : '') : '–'}</b></span><span>${esc(G.clubs[m.a].kurz)}</span></div>`;
+      });
+    });
+    const alive = cup.rounds[cup.rounds.length - 1].some(m => m.h === G.userClub || m.a === G.userClub);
+    el.innerHTML = `<div class="panel"><h2>DFB-Pokal ${alive ? '— du bist noch dabei!' : ''}</h2>
+      <div class="tab-wrap" style="columns:2;column-gap:24px">${out}</div></div>`;
+  }
+
+  function tabStatistik(el) {
+    const l = G.clubs[G.userClub].liga;
+    const tj = FM.torjaeger(G, l, 15);
+    const sq = G.squadMap[G.userClub].slice().sort((a, b) => b.tore - a.tore || b.assists - a.assists);
+    el.innerHTML = `<div class="grid2">
+      <div class="panel"><h2>Torjäger ${esc(FM.LIGEN[l].name)}</h2><table>
+        <tr><th>#</th><th>Spieler</th><th>Verein</th><th class="num">Tore</th><th class="num">Vorl.</th></tr>
+        ${tj.map((x, i) => `<tr><td class="num">${i + 1}</td><td>${esc(x.p.name)}</td><td>${esc(G.clubs[x.id].kurz)}</td><td class="num"><b>${x.p.tore}</b></td><td class="num">${x.p.assists}</td></tr>`).join('')}
+      </table></div>
+      <div class="panel"><h2>Deine Zahlen</h2><table>
+        <tr><th>Spieler</th><th class="num">Spiele</th><th class="num">Tore</th><th class="num">Vorl.</th><th class="num">Form</th></tr>
+        ${sq.slice(0, 15).map(p => `<tr><td>${esc(p.name)}</td><td class="num">${p.spiele}</td><td class="num">${p.tore}</td><td class="num">${p.assists}</td><td class="num">${formBar(p.form)}</td></tr>`).join('')}
+      </table></div></div>`;
+  }
+
+  function tabFinanzen(el) {
+    const c = G.clubs[G.userClub];
+    const lw = c._letzteWoche || { tv: 0, merch: 0, wages: c.gehaltSumme, staff: 0, delta: 0 };
+    el.innerHTML = `<div class="panel"><h2>Finanzen</h2>
+      <div class="finance-kpis">
+        <div class="finbox"><div class="l">Vereinskonto</div><div class="v ${c.geld >= 0 ? 'ok' : 'bad'}" style="color:${c.geld >= 0 ? 'var(--gold)' : 'var(--danger)'}">${eur(c.geld)}</div><div class="s">nach letzter Woche ${lw.delta >= 0 ? '+' : ''}${eur(lw.delta)}</div></div>
+        <div class="finbox"><div class="l">Transferbudget</div><div class="v">${eur(c.budget)}</div><div class="s">separat vom Konto</div></div>
+        <div class="finbox"><div class="l">TV-Einnahmen / Woche</div><div class="v">+${eur(Math.round(c.tvEinnahmen / 34))}</div><div class="s">Jahresrate: ${eur(c.tvEinnahmen)}</div></div>
+        <div class="finbox"><div class="l">Zuschauer &amp; Merch / Woche</div><div class="v">+${eur(lw.merch)}</div><div class="s">Fans: ${c.fans}/100</div></div>
+        <div class="finbox"><div class="l">Gehälter / Woche</div><div class="v">−${eur(lw.wages)}</div><div class="s">${G.squadMap[G.userClub].length} Spieler</div></div>
+        <div class="finbox"><div class="l">Staff &amp; Betrieb / Woche</div><div class="v">−${eur(lw.staff)}</div><div class="s">≈ 22 % der Gehälter</div></div>
+      </div>
+      <h3>Wirtschaftstipps</h3>
+      <div class="msg">Mehr Fans = mehr Merchandising. Erfolge steigern die Fan-Zahl, Niederlagen senken sie.</div>
+      <div class="msg">Gehaltsstruktur im Blick behalten: Übersteigt der Wochenverlust das Konto, greift der Vorstand ein.</div>
+    </div>`;
+  }
+
+  /* ---------------- Saisonende ---------------- */
+  function renderSaisonEnde() {
+    const meister = G.meister || {};
+    const relo = G.relegation || [];
+    app.innerHTML = `
+      <div class="panel"><h1>Saison ${G.saison} beendet 🏁</h1></div>
+      <div class="grid3">
+        ${['BL', 'BL2', 'L3'].map(l => `<div class="panel"><h2>${esc(FM.LIGEN[l].name)}</h2>
+          <table>${(G.tabellen[l] || []).slice(0, 5).map((r, i) => `<tr class="${r.id === G.userClub ? 'hl' : ''}"><td class="num">${i + 1}.</td><td>${esc(G.clubs[r.id].name)}</td><td class="num"><b>${r.pkt}</b></td></tr>`).join('')}</table>
+        </div>`).join('')}
+      </div>
+      <div class="panel"><h2>Meister</h2><p>🥇 ${esc((G.tabellen.BL && G.clubs[G.tabellen.BL[0].id].name) || '')} · 🥈 ${esc((G.tabellen.BL2 && G.clubs[G.tabellen.BL2[0].id].name) || '')} · 🥉 ${esc((G.tabellen.L3 && G.clubs[G.tabellen.L3[0].id].name) || '')}</p></div>
+      <div class="panel"><h2>Relegation</h2>
+        ${relo.length ? relo.map(r => `<div class="msg">${esc(r.beschr)}: ${esc(r.gegner[0])} vs ${esc(r.gegner[1])} — Hinspiel ${r.hin.toreH}:${r.hin.toreA}, Rückspiel ${r.rueck.toreH}:${r.rueck.toreA} → <b>${esc(r.siegerName)} setzt sich durch</b></div>`).join('') : '<i>Die Relegationsspiele werden beim Saisonabschluss ausgetragen.</i>'}
+      </div>
+      <div class="panel" style="text-align:center">
+        <button class="primary" id="nextseason" style="font-size:16px;padding:12px 28px">Nächste Saison starten →</button>
+      </div>`;
+    document.getElementById('nextseason').onclick = () => {
+      FM.endSeason(G);
+      save();
+      render();
+      const relo = G.relegation || [];
+      let html = `<div class="modal-bg"><div class="modal"><h2>Saisonabschluss ${G.saison - 1}</h2>`;
+      html += `<p style="margin-bottom:10px">Meister: 🥇 <b>${esc(G.meister.BL)}</b> · 🥈 <b>${esc(G.meister.BL2)}</b> · 🥉 <b>${esc(G.meister.L3)}</b></p>`;
+      relo.forEach(r => {
+        html += `<div class="msg">${esc(r.beschr)}: ${esc(r.gegner[0])} vs ${esc(r.gegner[1])} (${r.hin.toreH}:${r.hin.toreA} / ${r.rueck.toreH}:${r.rueck.toreA}) → <b>${esc(r.siegerName)}</b></div>`;
+      });
+      html += `<p style="margin-top:10px;color:var(--muted)">Neue Saison ${G.saison} gestartet. Auf-/Absteiger siehe Tabellen.</p>
+        <div style="text-align:right;margin-top:12px"><button class="primary" onclick="this.closest('.modal-bg').remove()">Weiter</button></div></div></div>`;
+      app.insertAdjacentHTML('beforeend', html);
+    };
+  }
+
+  function renderEntlassen() {
+    app.innerHTML = `<div class="start-hero">
+      <h1>🚪 Du wurdest entlassen</h1>
+      <p>Der Vorstand von ${esc(G.clubs[G.userClub].name)} hat das Vertrauen verloren.<br>Erreichtes: Saison ${G.saison}, ${G.historie.length + 1} Saisons als Trainer.</p>
+      <button class="primary" id="restart">Neue Karriere starten</button></div>`;
+    document.getElementById('restart').onclick = () => { localStorage.removeItem('fm2026_save'); G = null; renderStart(); };
+  }
+
+  render();
+})();
