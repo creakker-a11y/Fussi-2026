@@ -35,6 +35,9 @@ if (formSel) {
 }
 const gesamt2 = doc.querySelector('.gesamtstaerke div div:last-child') ? doc.querySelector('.gesamtstaerke div div:last-child').textContent : '?';
 console.log('Gesamtstärke sichtbar & formationsabhängig:', gesamt1, '->', gesamt2, gesamt1 !== '?' ? 'ok' : 'FEHLT');
+const karten = doc.querySelectorAll('.pitch-card').length;
+const kartenLeer = doc.querySelectorAll('.pitch-card.leer').length;
+console.log('Spielfeld-Ansicht: ' + karten + ' Karten (' + (karten - kartenLeer) + ' besetzt, ' + kartenLeer + ' leer)', karten === 11 ? 'ok' : 'FEHLER');
 const putSel = doc.querySelector('[data-put]');
 if (putSel) {
   const pid = Number(putSel.dataset.put);

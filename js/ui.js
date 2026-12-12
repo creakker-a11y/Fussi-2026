@@ -341,6 +341,23 @@
       return `<select data-slot="${i}"><option value="">— leer —</option>${opts}</select>`;
     };
     const aktionBank = p => `<td>${attrBtn(p)} <select data-put="${p.id}"><option value="">→ Aufstellen als…</option>${A.slots.map((s, si) => `<option value="${si}">${esc(s.rolle)}</option>`).join('')}</select> <button class="danger" data-sell="${p.id}">Verkaufen</button></td>`;
+    const pitchCard = s => {
+      const p = s.pid != null ? sqOvr.find(x => x.id === s.pid) : null;
+      if (!p) return `<div class="pitch-card leer"><div class="r">${esc(s.rolle)}</div><div class="n">— leer —</div></div>`;
+      const ausfall = p.verletzt > 0 || p.gesperrt > 0;
+      return `<div class="pitch-card ${ausfall ? 'ausfall' : ''}" data-pcard="${p.id}" title="Klicken: Attribute ein-/ausblenden">
+        <div class="r">${esc(s.rolle)}</div>
+        <div class="n">${esc(p.name)}</div>
+        <div class="o"><b>${FM.ovr(p)}</b> · Fit ${p.fitness} · Form ${p.form}${ausfall ? (p.verletzt > 0 ? ' · 🚑 ' + p.verletzt + ' Wo.' : ' · 🚫 ' + p.gesperrt + ' Sp.') : ''}</div>
+        <div class="progress" style="height:4px;margin-top:4px"><i style="width:${p.fitness}%;background:${p.fitness >= 75 ? 'var(--accent)' : p.fitness >= 50 ? 'var(--warn)' : 'var(--danger)'}"></i></div>
+      </div>`;
+    };
+    const pitchLinien = [
+      ['Sturm', A.slots.filter(s => s.pos === 'ST')],
+      ['Mittelfeld', A.slots.filter(s => s.pos === 'MI')],
+      ['Abwehr', A.slots.filter(s => s.pos === 'AB')],
+      ['Tor', A.slots.filter(s => s.pos === 'TW')]
+    ];
     const gesamt = Math.round(strength.tw * 0.2 + strength.ab * 0.3 + strength.mi * 0.25 + strength.st * 0.25);
     const gesamtFarbe = gesamt >= 80 ? 'var(--accent)' : gesamt >= 65 ? 'var(--gold)' : 'var(--warn)';
     el.innerHTML = `<div class="panel"><h2>Aufstellung &amp; Kader (${sq.length} Spieler, Startelf ${inElf.size})</h2>
@@ -362,6 +379,11 @@
         </div>
         <span style="color:var(--muted);font-size:13px">Aktualisiert sich sofort bei Formation, Tauschen und „Automatisch“. Attribute pro Spieler über „▼ Attribute“.</span>
       </div>
+      <h3>Startelf auf einen Blick</h3>
+      <div class="pitch">
+        ${pitchLinien.map(([name, sl]) => `<div class="pitch-line" style="grid-template-columns:repeat(${sl.length},1fr)">${sl.map(pitchCard).join('')}</div>`).join('')}
+      </div>
+      <h3 style="margin-top:14px">Tabelle</h3>
       <div class="tab-wrap"><table>
         <tr><th>Rolle</th><th>Spieler</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
         ${A.slots.map((s, i) => {
@@ -374,6 +396,11 @@
     el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sellDialog(Number(b.dataset.sell)));
     el.querySelectorAll('[data-attr]').forEach(b => b.onclick = () => {
       const id = Number(b.dataset.attr);
+      if (attrOffen.has(id)) attrOffen.delete(id); else attrOffen.add(id);
+      renderTab();
+    });
+    el.querySelectorAll('[data-pcard]').forEach(c => c.onclick = () => {
+      const id = Number(c.dataset.pcard);
       if (attrOffen.has(id)) attrOffen.delete(id); else attrOffen.add(id);
       renderTab();
     });

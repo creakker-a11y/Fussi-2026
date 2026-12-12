@@ -142,4 +142,15 @@ tr.hl td { background: rgba(55, 214, 122, .1); }
 .attrrow td { background: var(--bg2); }
 .attrdetail { display: inline-block; margin: 3px 10px 3px 0; padding: 4px 12px; border-radius: 6px; background: var(--panel2); font-size: 13px; }
 .attrdetail b { color: var(--accent2); font-weight: 600; margin-right: 4px; }
+.pitch { background: linear-gradient(180deg, #16321f 0%, #102517 100%); border: 1px solid #2a4a34; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.pitch-line { display: grid; gap: 10px; }
+.pitch-card { background: rgba(27, 37, 55, .93); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; text-align: center; cursor: pointer; min-width: 0; transition: border-color .12s; }
+.pitch-card:hover { border-color: var(--accent2); }
+.pitch-card .r { font-size: 12px; color: var(--accent2); font-weight: 700; letter-spacing: 1px; }
+.pitch-card .n { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pitch-card .o { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pitch-card .o b { color: var(--txt); }
+.pitch-card.leer { border-style: dashed; color: var(--muted); cursor: default; }
+.pitch-card.ausfall { border-color: var(--danger); }
+.pitch-card.ausfall .n { color: var(--danger); }
 footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px; }
