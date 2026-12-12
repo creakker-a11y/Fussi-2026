@@ -96,6 +96,26 @@
   }
 
   /* ---------------- Spielplan (Kreisverfahren) ---------------- */
+  // Ordnet Heimrecht so zu, dass jede Mannschaft möglichst streng abwechselnd
+  // Heim- und Auswärtsspiele hat.
+  function orientAlternately(plan) {
+    const last = new Map();
+    plan.forEach((md, r) => {
+      md.forEach(m => {
+        const la = last.get(m.h), lb = last.get(m.a);
+        const preferAH = la !== 'H', preferBH = lb !== 'H';
+        let homeIsA;
+        if (preferAH && !preferBH) homeIsA = true;
+        else if (!preferAH && preferBH) homeIsA = false;
+        else if (preferAH && preferBH) homeIsA = (r % 2 === 0);
+        else homeIsA = (r % 2 === 1);
+        if (!homeIsA) { const t = m.h; m.h = m.a; m.a = t; }
+        last.set(m.h, 'H'); last.set(m.a, 'A');
+      });
+    });
+    return plan;
+  }
+
   function roundRobin(ids) {
     const teams = ids.slice();
     if (teams.length % 2) teams.push(null);
@@ -116,7 +136,7 @@
     // Rückrunde mit vertauschtem Heimrecht
     const hin = plan.map(md => md.map(m => ({ h: m.h, a: m.a })));
     const rueck = hin.map(md => md.map(m => ({ h: m.a, a: m.h })));
-    return plan.concat(rueck);
+    return orientAlternately(plan.concat(rueck));
   }
 
   /* ---------------- Neues Spiel ---------------- */
@@ -126,6 +146,42 @@
     legende: { label: 'Legende', budgetF: 0.7, zielBonus: -1, gehaltF: 0.9 }
   };
 
+  const INFRA_KATEGORIEN = ['trainingsplatz', 'stadionumfeld', 'geschaeftsstelle', 'fanshop'];
+  const INFRA_NAMEN = { trainingsplatz: 'Trainingsplatz', stadionumfeld: 'Stadionumfeld', geschaeftsstelle: 'Geschäftsbüro', fanshop: 'Fan Shop' };
+
+  function defaultInfra(liga, rng) {
+    const base = { BL: [4, 3, 3, 3], BL2: [3, 2, 2, 2], L3: [2, 1, 1, 1], RL: [1, 1, 1, 1] }[liga] || [1, 1, 1, 1];
+    const infra = {};
+    INFRA_KATEGORIEN.forEach((k, i) => infra[k] = clamp(base[i] + rint(rng, -1, 1), 1, 5));
+    return infra;
+  }
+
+  function infraCost(club, cat) {
+    const faktor = { trainingsplatz: 0.10, stadionumfeld: 0.15, geschaeftsstelle: 0.06, fanshop: 0.05 }[cat] || 0.1;
+    return Math.round(club.tvEinnahmen * faktor * (0.7 + 0.5 * club.infra[cat]) / 10000) * 10000;
+  }
+
+  function infraEffects(club) {
+    const i = club.infra || { trainingsplatz: 1, stadionumfeld: 1, geschaeftsstelle: 1, fanshop: 1 };
+    return {
+      trainMult: 1 + 0.2 * (i.trainingsplatz - 1),
+      fitBonus: 2 * (i.trainingsplatz - 1),
+      injuryMult: 1 - 0.08 * (i.trainingsplatz - 1),
+      attendBonus: 0.02 * (i.stadionumfeld - 1),
+      fanGrowth: i.stadionumfeld - 1,
+      merchMult: 1 + 0.3 * (i.fanshop - 1),
+      sponsorMult: 1 + 0.07 * (i.geschaeftsstelle - 1),
+      upkeep: Math.round(1200 * (i.trainingsplatz + i.stadionumfeld + i.geschaeftsstelle + i.fanshop) * (club.liga === 'BL' ? 2.5 : club.liga === 'BL2' ? 1.4 : 1))
+    };
+  }
+
+  function defaultTrainingswoche() { return ['Ausgleich', 'Technik', 'Zweikampf', 'Ausdauer', 'Sprint']; }
+
+  function planForWeek(st, week) {
+    const ov = (st.trainingsOverrides || {})[week];
+    return ov || st.trainingswoche || defaultTrainingswoche();
+  }
+
   function newGame(clubId, difficulty, seed) {
     const rng = mulberry32(seed);
     const clubs = [];
@@ -133,25 +189,25 @@
       clubs.push({
         id: i, name: v[0], kurz: v[1], liga: v[2], staerke: v[3],
         kapazitaet: v[4], stadt: v[5],
-        geld: 0, budget: 0, fans: clamp(v[3] + rint(rng, -8, 8), 25, 98), moral: 60,
+        geld: 0, budget: 0, fans: clamp(v[3] + rint(rng, -8, 8), 30, 98), moral: 60,
         trainer: clamp(v[3] + gauss(rng, -3, 5), 30, 95),
         isUser: false, fake: false
       });
     });
     const ligaTeamIds = { BL: [], BL2: [], L3: [] };
-    clubs.forEach(c => ligaTeamIds[c.liga].push(c.id));
+    clubs.forEach(c => { c.infra = defaultInfra(c.liga, rng); ligaTeamIds[c.liga].push(c.id); });
     const squadMap = {};
     ligaTeamIds.BL.forEach(id => squadMap[id] = genSquad(rng, clubs[id].staerke, 23));
     ligaTeamIds.BL2.forEach(id => squadMap[id] = genSquad(rng, clubs[id].staerke, 21));
     ligaTeamIds.L3.forEach(id => squadMap[id] = genSquad(rng, clubs[id].staerke, 19));
     // Vereinsfinanzen
-    const tv = { BL: 6000000, BL2: 1400000, L3: 300000 };
+    const tv = { BL: 45000000, BL2: 9000000, L3: 1500000 };
     clubs.forEach(c => {
       const wg = squadMap[c.id].reduce((s, p) => s + p.gehalt, 0);
       c.gehaltSumme = wg;
       c.tvEinnahmen = tv[c.liga];
-      c.geld = Math.round((tv[c.liga] * 8 + c.kapazitaet * 3) / 10000) * 10000;
-      c.budget = Math.round(tv[c.liga] * (c.liga === 'BL' ? 3.5 : c.liga === 'BL2' ? 2.5 : 1.2) / 10000) * 10000;
+      c.geld = Math.round((tv[c.liga] * 0.5 + c.kapazitaet * 2) / 10000) * 10000;
+      c.budget = Math.round(tv[c.liga] * (c.liga === 'BL' ? 2.2 : c.liga === 'BL2' ? 2.2 : 1.2) / 10000) * 10000;
     });
     // Freie Spieler
     const freie = [];
@@ -162,7 +218,7 @@
     }
 
     const st = {
-      version: 3, seed, saison: 2025, spieltag: 0, phase: 'saison',
+      version: 4, seed, saison: 2025, spieltag: 0, phase: 'saison',
       difficulty, rngState: null, nextPid: playerSeq,
       userClub: clubId,
       clubs, squadMap, freie,
@@ -171,11 +227,17 @@
       cup: null,
       aufstellung: null,
       training: 'Ausgleich',
+      trainingswoche: defaultTrainingswoche(),
+      trainingsOverrides: {},
+      trainingAI: {},
       transfermarkt: [],
       nachrichten: [],
       historie: [],
       tabellen: {}
     };
+    ['BL', 'BL2', 'L3'].forEach(l => ligaTeamIds[l].forEach(id => {
+      st.trainingAI[id] = D.TRAINING[Math.floor(rng() * D.TRAINING.length)];
+    }));
     // Spielpläne
     ['BL', 'BL2', 'L3'].forEach(l => {
       st.spielplan[l] = roundRobin(ligaTeamIds[l]);
@@ -360,6 +422,8 @@
     }
 
     let goalsH = 0, goalsA = 0;
+    const injH = 0.014 * (((st.clubs[homeId].infra || {}).trainingsplatz || 1) === 1 ? 1 : 1 - 0.08 * (((st.clubs[homeId].infra || {}).trainingsplatz || 1) - 1));
+    const injA = 0.014 * (((st.clubs[awayId].infra || {}).trainingsplatz || 1) === 1 ? 1 : 1 - 0.08 * (((st.clubs[awayId].infra || {}).trainingsplatz || 1) - 1));
     const chances = [];
     for (let i = 0; i < Math.round(chH); i++) chances.push({ t: 'H' });
     for (let i = 0; i < Math.round(chA); i++) chances.push({ t: 'A' });
@@ -392,8 +456,8 @@
           }
         }
       }
-      // Verletzungen
-      if (rng() < 0.014) {
+      // Verletzungen (Trainingsplatz-qualität senkt das Risiko)
+      if (rng() < (home ? injH : injA)) {
         const all = g.AB.concat(g.MI, g.ST, g.TW);
         if (all.length) {
           const ip = all[Math.floor(rng() * all.length)];
@@ -417,9 +481,9 @@
     // Zuschauer / Moral
     const hc = st.clubs[homeId];
     const res = { h: homeId, a: awayId, toreH: goalsH, toreA: goalsA, events, zuschauer: 0 };
-    const aus = clamp(0.45 + hc.fans / 160 + (goalsH - goalsA) * 0.01 + gauss(rng, 0, 0.06), 0.3, 1);
+    const aus = clamp(0.45 + hc.fans / 160 + (goalsH - goalsA) * 0.01 + ((hc.infra || {}).stadionumfeld || 1) * 0.02 - 0.02 + gauss(rng, 0, 0.06), 0.3, 1);
     res.zuschauer = Math.min(hc.kapazitaet, Math.round(hc.kapazitaet * aus));
-    res.einnahmen = Math.round(res.zuschauer * (hc.liga === 'BL' ? 26 : hc.liga === 'BL2' ? 18 : 12) * 0.62);
+    res.einnahmen = Math.round(res.zuschauer * (hc.liga === 'BL' ? 45 : hc.liga === 'BL2' ? 25 : 15) * 0.62);
     // Moral
     st.clubs[homeId].moral = clamp(st.clubs[homeId].moral + (goalsH > goalsA ? 4 : goalsH === goalsA ? 0 : -4), 5, 100);
     st.clubs[awayId].moral = clamp(st.clubs[awayId].moral + (goalsA > goalsH ? 4 : goalsA === goalsH ? 0 : -4), 5, 100);
@@ -562,8 +626,48 @@
   /* ---------------- Spieltag abspielen ---------------- */
   const CUP_AT = [2, 7, 12, 17, 22, 26]; // nach diesen Ligaspieltagen
 
+  function dayTraining(st, p, focus, mult) {
+    if (p.verletzt > 0) return;
+    if (focus === 'Ruhetag') { p.fitness = clamp(p.fitness + 6, 0, 100); return; }
+    let attr = null;
+    if (focus === 'Ausdauer') attr = 'kondition';
+    else if (focus === 'Zweikampf') attr = 'zweikampf';
+    else if (focus === 'Technik') attr = 'technik';
+    else if (focus === 'Passspiel') attr = 'pass';
+    else if (focus === 'Abschluss') attr = 'abschluss';
+    else if (focus === 'Sprint') attr = 'tempo';
+    const ageF = p.alter <= 23 ? 1 : p.alter <= 29 ? 0.55 : 0.25;
+    if (attr && FM.__rng() < 0.035 * mult * ageF) p.attrs[attr] = clamp(p.attrs[attr] + 1, 20, 99);
+    p.fitness = clamp(p.fitness + (focus === 'Ausdauer' ? 4 : focus === 'Ausgleich' ? 2 : 0), 0, 100);
+    p.marktwert = marktwert(p);
+  }
+
+  function preMatchTraining(st) {
+    for (const l of ['BL', 'BL2', 'L3']) for (const id of st.ligaTeams[l]) {
+      const c = st.clubs[id];
+      const mult = 1 + 0.2 * (((c.infra || {}).trainingsplatz || 1) - 1);
+      let days;
+      if (id === st.userClub) days = planForWeek(st, st.spieltag).slice(0, 5);
+      else { const f = st.trainingAI[id] || 'Ausgleich'; days = [f, f, f, f, f]; }
+      for (const p of st.squadMap[id]) for (const d of days) dayTraining(st, p, d, mult);
+    }
+  }
+
+  function postMatchRecovery(st) {
+    for (const l of ['BL', 'BL2', 'L3']) for (const id of st.ligaTeams[l]) {
+      const c = st.clubs[id];
+      const fitBonus = 2 * (((c.infra || {}).trainingsplatz || 1) - 1);
+      for (const p of st.squadMap[id]) {
+        if (p.verletzt > 0) p.verletzt--;
+        if (p.gesperrt > 0) p.gesperrt--;
+        p.fitness = clamp(p.fitness + rint(FM.__rng, 20, 28) + fitBonus + 4, 0, 100);
+      }
+    }
+  }
+
   function playMatchday(st) {
     const rng = FM.__rng;
+    preMatchTraining(st);
     const results = { liga: {}, cup: null };
     // Liga
     for (const l of ['BL', 'BL2', 'L3']) {
@@ -573,6 +677,7 @@
       for (const m of rows[st.spieltag]) {
         if (m.h === null) continue;
         const r = simMatch(st, m.h, m.a);
+        st.clubs[m.h].geld += r.einnahmen || 0;
         st.ergebnisse[l][st.spieltag].push(r);
         res.push(r);
       }
@@ -586,6 +691,7 @@
       for (const m of cur) {
         if (m.gespielt) continue;
         const r = simMatch(st, m.h, m.a);
+        st.clubs[m.h].geld += r.einnahmen || 0;
         m.toreH = r.toreH; m.toreA = r.toreA; m.gespielt = true;
         if (r.toreH === r.toreA) {
           m.sieger = rng() < 0.5 ? m.h : m.a;
@@ -600,15 +706,8 @@
     }
     // Gehälter & Finanzen (wöchentlich)
     finances(st);
-    // Verletzungen/Gelbsperren abklingen
-    for (const l of ['BL', 'BL2', 'L3']) for (const id of st.ligaTeams[l]) {
-      for (const p of st.squadMap[id]) {
-        if (p.verletzt > 0) p.verletzt--;
-        if (p.gesperrt > 0) p.gesperrt--;
-        p.fitness = clamp(p.fitness + rint(FM.__rng, 20, 28), 0, 100);
-        applyTraining(st, p);
-      }
-    }
+    // Erholung nach dem Spiel, Verletzungen/Gelbsperren abklingen
+    postMatchRecovery(st);
     st.spieltag++;
     if (FM.__rng() < 0.18) refreshTransfermarkt(st, FM.__rng);
     updateTabellen(st);
@@ -624,21 +723,6 @@
   }
   FM.seasonLength = seasonLength;
 
-  function applyTraining(st, p) {
-    const t = st.training;
-    if (p.verletzt > 0) return;
-    const chance = p.alter <= 23 ? 0.16 : p.alter <= 29 ? 0.09 : 0.04;
-    let attr = null;
-    if (t === 'Ausdauer') attr = 'kondition';
-    else if (t === 'Zweikampf') attr = 'zweikampf';
-    else if (t === 'Technik') attr = 'technik';
-    else if (t === 'Passspiel') attr = 'pass';
-    else if (t === 'Abschluss') attr = 'abschluss';
-    else if (t === 'Sprint') attr = 'tempo';
-    if (attr && FM.__rng() < chance) p.attrs[attr] = clamp(p.attrs[attr] + 1, 20, 99);
-    p.marktwert = marktwert(p);
-  }
-
   function finances(st) {
     for (const l of ['BL', 'BL2', 'L3']) {
       for (const id of st.ligaTeams[l]) {
@@ -646,12 +730,13 @@
         const sq = st.squadMap[id];
         const wages = sq.reduce((s, p) => s + p.gehalt, 0);
         c.gehaltSumme = wages;
-        const merch = Math.round(c.fans * (c.liga === 'BL' ? 900 : c.liga === 'BL2' ? 400 : 160));
+        const eff = infraEffects(c);
+        const merch = Math.round(c.fans * (c.liga === 'BL' ? 22000 : c.liga === 'BL2' ? 5500 : 4500) * eff.merchMult);
         const staff = Math.round(wages * 0.22);
-        const tv = Math.round(c.tvEinnahmen / 34);
-        let delta = tv + merch - wages - staff;
+        const tv = Math.round(c.tvEinnahmen * eff.sponsorMult / 34);
+        let delta = tv + merch - wages - staff - eff.upkeep;
         c.geld += delta;
-        c._letzteWoche = { tv, merch, wages, staff, delta };
+        c._letzteWoche = { tv, merch, wages, staff, infra: eff.upkeep, delta };
         if (c.geld < 0) {
           c.geld += Math.max(0, c.budget); c.budget = 0;
           if (c.geld < 0) msg(st, c.name + ' ist zahlungsunfähig!', 'warnung');
@@ -754,7 +839,12 @@
       // Youth
       const nYouth = 2 + (rng() < 0.5 ? 1 : 0);
       for (let i = 0; i < nYouth; i++) sq.push(genPlayer(rng, st.clubs[id].staerke - 14, pick(rng, ['TW', 'AB', 'MI', 'ST']), 16, 18));
-      st.clubs[id].fans = clamp(st.clubs[id].fans + (id === st.userClub ? 0 : rint(rng, -3, 3)), 20, 99);
+      const su = (st.clubs[id].infra || {}).stadionumfeld || 1;
+      st.clubs[id].fans = clamp(st.clubs[id].fans + su - 1 + (id === st.userClub ? 0 : rint(rng, -3, 3)), 20, 99);
+      if (id !== st.userClub && rng() < 0.4) {
+        const k = INFRA_KATEGORIEN[Math.floor(rng() * INFRA_KATEGORIEN.length)];
+        st.clubs[id].infra[k] = clamp(st.clubs[id].infra[k] + 1, 1, 5);
+      }
     }
     // Freie Spieler erneuern
     st.freie = st.freie.filter(p => p.alter < 37);
@@ -800,16 +890,39 @@
   function loadGame(json) {
     const st = JSON.parse(json);
     playerSeq = st.nextPid;
+    migrateState(st);
     return st;
+  }
+
+  function migrateState(st) {
+    for (const c of st.clubs) {
+      if (!c.infra) c.infra = { trainingsplatz: 1, stadionumfeld: 1, geschaeftsstelle: 1, fanshop: 1 };
+    }
+    if (!st.trainingswoche) st.trainingswoche = defaultTrainingswoche();
+    if (!st.trainingsOverrides) st.trainingsOverrides = {};
+    if (!st.trainingAI) {
+      st.trainingAI = {};
+      const rng = mulberry32((st.seed ^ 0x9e3779b9) >>> 0);
+      for (const l of ['BL', 'BL2', 'L3']) for (const id of st.ligaTeams[l]) {
+        st.trainingAI[id] = D.TRAINING[Math.floor(rng() * D.TRAINING.length)];
+      }
+    }
+    st.version = 4;
   }
 
   FM.newGame = newGame;
   FM.simMatch = simMatch;
+  FM.orientAlternately = orientAlternately;
   FM.autoLineup = autoLineup;
   FM.teamStrength = teamStrength;
   FM.ovr = ovr;
   FM.marktwert = marktwert;
   FM.refreshTransfermarkt = refreshTransfermarkt;
+  FM.planForWeek = planForWeek;
+  FM.infraCost = infraCost;
+  FM.infraEffects = infraEffects;
+  FM.INFRA_KATEGORIEN = INFRA_KATEGORIEN;
+  FM.INFRA_NAMEN = INFRA_NAMEN;
   FM.buyPlayer = buyPlayer;
   FM.sellPlayer = sellPlayer;
   FM.playMatchday = playMatchday;

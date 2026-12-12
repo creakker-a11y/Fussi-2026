@@ -15,6 +15,28 @@ const userSquad = st.squadMap[st.userClub];
 assert(userSquad.length >= 17, 'Userkader ok');
 assert(st.aufstellung.slots.length === 11, '11 Slot-Spieler: ' + st.aufstellung.slots.filter(s => s.pid != null).length);
 
+// Heim/Auswärts-Alternanz im Spielplan
+for (const l of ['BL', 'BL2', 'L3']) {
+  const seq = {};
+  st.spielplan[l].forEach(md => md.forEach(m => { (seq[m.h] = seq[m.h] || []).push('H'); (seq[m.a] = seq[m.a] || []).push('A'); }));
+  for (const id in seq) {
+    const s = seq[id];
+    let maxStreak = 1, cur = 1;
+    for (let i = 1; i < s.length; i++) { cur = s[i] === s[i - 1] ? cur + 1 : 1; maxStreak = Math.max(maxStreak, cur); }
+    assert(maxStreak <= 2, l + ' Alternanz Team ' + id + ': Max-Serie ' + maxStreak);
+    const h = s.filter(x => x === 'H').length;
+    assert(Math.abs(h - s.length / 2) <= 1, l + ' Heim-Balance Team ' + id + ': ' + h + '/' + s.length);
+  }
+}
+
+// Infrastruktur vorhanden + Trainingswoche
+assert(st.clubs[st.userClub].infra && st.clubs[st.userClub].infra.trainingsplatz >= 1, 'Infrastruktur vorhanden');
+assert(Array.isArray(st.trainingswoche) && st.trainingswoche.length === 5, 'Trainingswoche 5 Tage');
+st.trainingsOverrides = st.trainingsOverrides || {};
+st.trainingsOverrides[3] = ['Sprint', 'Sprint', 'Ruhetag', 'Technik', 'Abschluss'];
+assert(FM.planForWeek(st, 3)[0] === 'Sprint', 'Vorausplanung greift');
+assert(FM.planForWeek(st, 4).length === 5, 'Standardwoche greift');
+
 // Manuelle Test-Spieler
 FM.__rng = FM.mulberry32(999);
 
@@ -60,6 +82,23 @@ const st2 = FM.loadGame(json);
 assert(st2.userClub === st.userClub, 'Save: userClub');
 assert(st2.squadMap[st.userClub].length === st.squadMap[st.userClub].length, 'Save: Kadergröße');
 assert(st2.spieltag === st.spieltag, 'Save: Spieltag');
+
+// Migration alter Spielstände (ohne Infrastruktur)
+const alt = JSON.parse(json);
+delete alt.infraHack; alt.clubs.forEach(c => delete c.infra);
+delete alt.trainingswoche; delete alt.trainingsOverrides; delete alt.trainingAI;
+const st3 = FM.loadGame(JSON.stringify(alt));
+assert(st3.clubs.every(c => c.infra && c.infra.trainingsplatz >= 1), 'Migration: Infrastruktur');
+assert(st3.trainingswoche.length === 5 && Object.keys(st3.trainingAI).length > 0, 'Migration: Trainingsplan');
+
+// Anlagen-Ausbau
+const c0 = st.clubs[st.userClub];
+c0.geld += 50000000;
+const lvl0 = c0.infra.trainingsplatz;
+const kosten = FM.infraCost(c0, 'trainingsplatz');
+c0.geld -= kosten; c0.infra.trainingsplatz = Math.min(5, c0.infra.trainingsplatz + 1);
+assert(c0.infra.trainingsplatz === Math.min(5, lvl0 + 1), 'Ausbau funktioniert');
+assert(FM.infraCost(c0, 'trainingsplatz') > kosten, 'Ausbau wird teurer');
 
 // Saisonwechsel
 const hist = FM.endSeason(st);

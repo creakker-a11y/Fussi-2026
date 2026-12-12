@@ -71,7 +71,7 @@
   /* ---------------- Hauptgerüst ---------------- */
   const TABS = [
     ['dashboard', 'Übersicht'], ['kader', 'Kader'], ['taktik', 'Taktik & Training'],
-    ['transfer', 'Transfermarkt'], ['tabelle', 'Tabellen'], ['spielplan', 'Spielplan'],
+    ['anlagen', 'Anlagen & Büro'], ['transfer', 'Transfermarkt'], ['tabelle', 'Tabellen'], ['spielplan', 'Spielplan'],
     ['pokal', 'Pokal'], ['statistik', 'Statistik'], ['finanzen', 'Finanzen']
   ];
 
@@ -250,7 +250,7 @@
   function renderTab() {
     const el = document.getElementById('content');
     if (!el) return;
-    const fn = { dashboard: tabDashboard, kader: tabKader, taktik: tabTaktik, transfer: tabTransfer, tabelle: tabTabelle, spielplan: tabSpielplan, pokal: tabPokal, statistik: tabStatistik, finanzen: tabFinanzen }[tab];
+    const fn = { dashboard: tabDashboard, kader: tabKader, taktik: tabTaktik, anlagen: tabAnlagen, transfer: tabTransfer, tabelle: tabTabelle, spielplan: tabSpielplan, pokal: tabPokal, statistik: tabStatistik, finanzen: tabFinanzen }[tab];
     el.innerHTML = '';
     fn(el);
   }
@@ -385,9 +385,20 @@
         </div>
         <p style="margin-top:10px;color:var(--muted)">Teamstärke: TW ${Math.round(strength.tw)} · Abwehr ${Math.round(strength.ab)} · Mittelfeld ${Math.round(strength.mi)} · Sturm ${Math.round(strength.st)}</p>
       </div>
-      <div class="panel"><h2>Training</h2>
-        <p style="margin-bottom:10px;color:var(--muted)">Wöchentlicher Trainingsschwerpunkt. Junge Spieler entwickeln sich schneller, ältere langsamer. Harte Einheiten erhöhen das Verletzungsrisiko nicht — aber jedes Spiel kostet Fitness.</p>
-        <label>Schwerpunkt: <select id="training">${FM.TRAINING.map(t => `<option ${t === G.training ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <div class="panel"><h2>Trainingswoche</h2>
+        <p style="margin-bottom:10px;color:var(--muted)">Samstag ist Spieltag, Sonntag Ruhetag. Die Tage Montag–Freitag legst du individuell fest — auch für kommende Wochen im Voraus. Junge Spieler entwickeln sich schneller; ein besserer Trainingsplatz verstärkt jede Einheit.</p>
+        <h3>Standardwoche (gilt für alle Wochen ohne Sonderplan)</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+          ${['Mo', 'Di', 'Mi', 'Do', 'Fr'].map((d, i) => `<label>${d}: <select data-tpl="${i}">${trainOpts((G.trainingswoche || [])[i])}</select></label>`).join('')}
+          <label>Sa: <b>Spieltag</b></label><label>So: <b>Ruhetag</b></label>
+        </div>
+        <h3>Im Voraus planen (kommende Spieltage)</h3>
+        <div class="tab-wrap"><table>
+          <tr><th>Woche</th><th>Mo</th><th>Di</th><th>Mi</th><th>Do</th><th>Fr</th><th></th></tr>
+          ${weekRows()}
+        </table></div>
+        <h3>Effektiver Plan dieser Woche</h3>
+        <p>${FM.planForWeek(G, G.spieltag).map((d, i) => `<span class="badge ${d === 'Ruhetag' ? 'b-verl' : 'b-elo'}">${['Mo','Di','Mi','Do','Fr'][i]}: ${esc(d)}</span>`).join(' ')} <span class="badge">Sa: Spiel</span> <span class="badge">So: Ruhe</span></p>
         <h3>Verletztenliste</h3>
         ${G.squadMap[G.userClub].filter(p => p.verletzt > 0).map(p => `<div class="msg">🚑 ${esc(p.name)} — ${p.verletzt} Woche(n)</div>`).join('') || '<i>Niemand verletzt.</i>'}
         <h3>Gesperrte</h3>
@@ -400,7 +411,6 @@
     };
     document.getElementById('taktik').onchange = e => { A.taktik = e.target.value; save(); };
     document.getElementById('presse').onchange = e => { A.presse = e.target.value; save(); };
-    document.getElementById('training').onchange = e => { G.training = e.target.value; save(); };
     document.getElementById('auto').onclick = () => {
       G.aufstellung = FM.autoLineup(G, G.userClub, A.formation);
       render();
@@ -409,6 +419,85 @@
       const i = Number(sel.dataset.slot);
       A.slots[i].pid = sel.value === '' ? null : Number(sel.value);
       save(); render();
+    });
+    el.querySelectorAll('[data-tpl]').forEach(sel => sel.onchange = () => {
+      G.trainingswoche = G.trainingswoche || [];
+      G.trainingswoche[Number(sel.dataset.tpl)] = sel.value;
+      save();
+    });
+    el.querySelectorAll('[data-week]').forEach(sel => sel.onchange = () => {
+      const w = Number(sel.dataset.week), d = Number(sel.dataset.day);
+      G.trainingsOverrides = G.trainingsOverrides || {};
+      const row = G.trainingsOverrides[w] || ['Standard', 'Standard', 'Standard', 'Standard', 'Standard'];
+      row[d] = sel.value;
+      if (row.every(v => v === 'Standard')) delete G.trainingsOverrides[w];
+      else G.trainingsOverrides[w] = row;
+      save(); render();
+    });
+  }
+
+  function trainOpts(sel) {
+    return ['Standard', ...FM.TRAINING, 'Ruhetag'].map(o => `<option value="${o}" ${sel === o || (!sel && o === 'Standard') ? 'selected' : ''}>${o}</option>`).join('');
+  }
+
+  function weekRows() {
+    const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr'];
+    let out = '';
+    const maxW = Math.min(G.spieltag + 8, FM.seasonLength(G) - 1);
+    for (let w = G.spieltag; w <= maxW; w++) {
+      const plan = FM.planForWeek(G, w);
+      out += `<tr><td><b>ST ${w + 1}</b>${w === G.spieltag ? ' <span class="badge b-auf">aktuell</span>' : ''}</td>`;
+      for (let d = 0; d < 5; d++) {
+        out += `<td><select data-week="${w}" data-day="${d}">${['Standard', ...FM.TRAINING, 'Ruhetag'].map(o => `<option value="${o}" ${(plan[d] && plan[d] !== 'Standard' ? plan[d] : 'Standard') === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td>`;
+      }
+      out += `<td>${days.map(x => '').join('')}</td></tr>`;
+    }
+    return out;
+  }
+
+  function tabAnlagen(el) {
+    const c = G.clubs[G.userClub];
+    const eff = FM.infraEffects(c);
+    const kats = [
+      ['trainingsplatz', 'Trainingsplatz', 'Verbessert die Wirkung jedes Trainingstags, beschleunigt die Fitness-Erholung und senkt das Verletzungsrisiko pro Spiel um 8 % pro Stufe.'],
+      ['stadionumfeld', 'Stadionumfeld', 'Mehr Zuschauer pro Heimspiel (+2 % Auslastung je Stufe) und stärkeres Fan-Wachstum am Saisonende.'],
+      ['geschaeftsstelle', 'Geschäftsbüro', 'Professionelles Büro: +7 % TV- und Sponsoreneinnahmen pro Stufe.'],
+      ['fanshop', 'Fan Shop', 'Steigert die Merchandising-Einnahmen um 30 % pro Stufe.']
+    ];
+    el.innerHTML = `<div class="panel"><h2>Vereinsanlagen</h2>
+      <p style="margin-bottom:12px;color:var(--muted)">Vereinskonto: <b style="color:var(--gold)">${eur(c.geld)}</b> · Laufende Anlagenkosten: ${eur(eff.upkeep)} / Woche</p>
+      <div class="grid2">
+      ${kats.map(([k, name, desc]) => {
+        const lvl = c.infra[k];
+        const cost = FM.infraCost(c, k);
+        const maxed = lvl >= 5;
+        return `<div class="finbox">
+          <div class="l">${esc(name)}</div>
+          <div class="v">Stufe ${lvl} / 5 <span class="progress" style="width:90px"><i style="width:${lvl * 20}%;background:var(--accent)"></i></span></div>
+          <div class="s" style="margin:6px 0">${esc(desc)}</div>
+          ${maxed ? '<span class="badge b-elo">Vollausbau erreicht</span>' : `<button class="primary" data-upg="${k}" ${c.geld < cost ? 'disabled' : ''}>Ausbauen — ${eur(cost)}</button>`}
+        </div>`;
+      }).join('')}
+      </div>
+      <h3>Gesamtwirkung deiner Anlagen</h3>
+      <table>
+        <tr><td>Trainingseffekt</td><td class="num">×${eff.trainMult.toFixed(1)}</td></tr>
+        <tr><td>Fitness-Erholung / Woche</td><td class="num">+${eff.fitBonus}</td></tr>
+        <tr><td>Verletzungsrisiko</td><td class="num">×${(eff.injuryMult * 100).toFixed(0)} %</td></tr>
+        <tr><td>Zuschauer-Bonus</td><td class="num">+${(eff.attendBonus * 100).toFixed(0)} %</td></tr>
+        <tr><td>Merchandising</td><td class="num">×${eff.merchMult.toFixed(1)}</td></tr>
+        <tr><td>TV &amp; Sponsoren</td><td class="num">×${eff.sponsorMult.toFixed(2)}</td></tr>
+      </table>
+    </div>`;
+    el.querySelectorAll('[data-upg]').forEach(b => b.onclick = () => {
+      const k = b.dataset.upg;
+      const cost = FM.infraCost(c, k);
+      if (c.geld < cost || c.infra[k] >= 5) return;
+      c.geld -= cost;
+      c.infra[k]++;
+      FM.msg(G, 'Ausbau abgeschlossen: ' + FM.INFRA_NAMEN[k] + ' jetzt auf Stufe ' + c.infra[k] + '.', 'transfer');
+      save();
+      render();
     });
   }
 
@@ -514,7 +603,7 @@
 
   function tabFinanzen(el) {
     const c = G.clubs[G.userClub];
-    const lw = c._letzteWoche || { tv: 0, merch: 0, wages: c.gehaltSumme, staff: 0, delta: 0 };
+    const lw = c._letzteWoche || { tv: 0, merch: 0, wages: c.gehaltSumme, staff: 0, infra: FM.infraEffects(c).upkeep, delta: 0 };
     el.innerHTML = `<div class="panel"><h2>Finanzen</h2>
       <div class="finance-kpis">
         <div class="finbox"><div class="l">Vereinskonto</div><div class="v ${c.geld >= 0 ? 'ok' : 'bad'}" style="color:${c.geld >= 0 ? 'var(--gold)' : 'var(--danger)'}">${eur(c.geld)}</div><div class="s">nach letzter Woche ${lw.delta >= 0 ? '+' : ''}${eur(lw.delta)}</div></div>
@@ -523,6 +612,7 @@
         <div class="finbox"><div class="l">Zuschauer &amp; Merch / Woche</div><div class="v">+${eur(lw.merch)}</div><div class="s">Fans: ${c.fans}/100</div></div>
         <div class="finbox"><div class="l">Gehälter / Woche</div><div class="v">−${eur(lw.wages)}</div><div class="s">${G.squadMap[G.userClub].length} Spieler</div></div>
         <div class="finbox"><div class="l">Staff &amp; Betrieb / Woche</div><div class="v">−${eur(lw.staff)}</div><div class="s">≈ 22 % der Gehälter</div></div>
+        <div class="finbox"><div class="l">Anlagen &amp; Büro / Woche</div><div class="v">−${eur(lw.infra)}</div><div class="s">Trainingsplatz, Stadionumfeld, Büro, Fan Shop</div></div>
       </div>
       <h3>Wirtschaftstipps</h3>
       <div class="msg">Mehr Fans = mehr Merchandising. Erfolge steigern die Fan-Zahl, Niederlagen senken sie.</div>
