@@ -23,9 +23,20 @@ for (const b of Array.from(doc.querySelectorAll('#nav button'))) b.click();
 console.log('Tab-Wechsel ok');
 
 doc.querySelectorAll('#nav button')[1].click();
-const sellBtnsAll = doc.querySelectorAll('[data-sell]');
-const sellBtn = sellBtnsAll[sellBtnsAll.length - 1];
-if (sellBtn) { sellBtn.click(); const go = doc.getElementById('sellgo'); console.log('Verkaufsdialog:', !!go); if (go) go.click(); }
+const markBtn = doc.querySelector('[data-mark]');
+if (markBtn) {
+  const farbe1 = markBtn.className.includes('mdot-leer');
+  markBtn.click();
+  const farbe2 = doc.querySelector('[data-mark]').className.includes('mdot-gruen');
+  doc.querySelector('[data-mark]').click();
+  doc.querySelector('[data-mark]').click();
+  const farbe4 = doc.querySelector('[data-mark]').className.includes('mdot-rot');
+  doc.querySelector('[data-mark]').click();
+  const farbe5 = doc.querySelector('[data-mark]').className.includes('mdot-leer');
+  console.log('Markierungspunkt (3 Farben, Zyklus) ok:', farbe1 && farbe2 && farbe4 && farbe5 ? 'ja' : 'NEIN');
+  if (!(farbe1 && farbe2 && farbe4 && farbe5)) process.exit(1);
+} else { console.log('Markierungspunkt (3 Farben, Zyklus) ok: FEHLT'); process.exit(1); }
+console.log('Verkaufen-Button entfernt ok:', !doc.querySelector('[data-sell]') ? 'ja' : 'NEIN');
 const auto = doc.getElementById('auto'); if (auto) auto.click();
 console.log('Auto-Aufstellung ok');
 const gesamt1 = doc.querySelector('.gesamtstaerke div div:last-child') ? doc.querySelector('.gesamtstaerke div div:last-child').textContent : '?';

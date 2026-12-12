@@ -153,7 +153,12 @@ tr.hl td { background: rgba(55, 214, 122, .1); }
 .attrdetail b { color: var(--accent2); font-weight: 600; margin-right: 4px; }
 .fuss { display: inline-block; font-size: 14px; line-height: 1; margin-left: 2px; }
 .fuss-l { transform: scaleX(-1); }
-.neben { color: var(--muted); font-size: 12px; margin-left: 6px; white-space: nowrap; }
+.neben { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.mdot { background: none; border: none; cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 4px; }
+.mdot-leer { color: var(--muted); opacity: 0.35; }
+.mdot-gruen { color: #00c853; }
+.mdot-gelb { color: #ffc107; }
+.mdot-rot { color: #e53935; }
 .pitch { background: linear-gradient(90deg, #102517 0%, #16321f 55%, #102517 100%); border: 1px solid #2a4a34; border-radius: 12px; padding: 16px; display: flex; flex-direction: row; gap: 12px; }
 .pitch-col { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pitch-col .cl { text-align: center; font-size: 11px; letter-spacing: 1.5px; color: rgba(232, 237, 246, .5); text-transform: uppercase; margin-bottom: 2px; }

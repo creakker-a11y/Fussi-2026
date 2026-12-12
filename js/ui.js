@@ -11,6 +11,7 @@
   let liveQueue = [], liveRes = null, liveMin = 0, liveTimer = null, liveDone = null;
   let tabelleLiga = 'BL';
   const attrOffen = new Set();
+  const markierungen = {};
 
   const $ = html => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -332,7 +333,7 @@
       return '<span class="fuss" title="Rechtsfuß (beidfüßig)">🦶</span><span class="fuss fuss-l" title="Linksfuß (beidfüßig)">🦶</span>';
     };
     const fussDetail = p => `<span class="attrdetail"><b>Fuß</b>${fussHtml(p)}</span>`;
-    const nebenKurz = p => p.neben && p.neben.length ? ` <span class="neben">${p.neben.map(n => `<span title="${esc(FM.ROLLEN[n.rolle] || n.rolle)}">${n.rolle}</span> ${n.staerke}`).join(' · ')}</span>` : '';
+    const nebenKurz = p => p.neben && p.neben.length ? `<span class="neben">${p.neben.map(n => `<span title="${esc(FM.ROLLEN[n.rolle] || n.rolle)}">${n.rolle}</span> <b>${n.staerke}</b>`).join(' · ')}</span>` : '';
     const gesamt = Math.round(strength.tw * 0.2 + strength.ab * 0.3 + strength.mi * 0.25 + strength.st * 0.25);
     const gesamtFarbe = gesamt >= 80 ? 'var(--accent)' : gesamt >= 65 ? 'var(--gold)' : 'var(--warn)';
     const pitchCard = s => {
@@ -360,19 +361,19 @@
       ['MITTELFELD', A.slots.filter(s => s.pos === 'MI')],
       ['STURM', A.slots.filter(s => s.pos === 'ST')]
     ];
-    const zellen = p => `<td><span class="posbadge pos-${p.pos}">${p.pos}</span>${nebenKurz(p)}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
+    const zellen = p => `<td><span class="posbadge pos-${p.pos}">${p.pos}</span></td><td class="num"><b>${FM.ovr(p)}</b></td><td>${nebenKurz(p) || '<span style="color:var(--muted)">—</span>'}</td><td class="num">${p.alter}</td>
       <td class="num">${formBar(p.form)}</td><td class="num">${fitBar(p.fitness)}</td>
       <td>${statusBadge(p)}</td>
-      <td class="num">${eur(p.marktwert)}</td><td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td>`;
+      <td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td><td class="num">${eur(p.marktwert)}</td>`;
     const attrZeile = p => {
       if (!attrOffen.has(p.id)) return '';
       const a = p.attrs;
-      return `<tr class="attrrow"><td colspan="11">
+      return `<tr class="attrrow"><td colspan="12">
         <span class="attrdetail"><b>Tempo</b>${a.tempo}</span><span class="attrdetail"><b>Abschluss</b>${a.abschluss}</span><span class="attrdetail"><b>Passspiel</b>${a.pass}</span><span class="attrdetail"><b>Zweikampf</b>${a.zweikampf}</span><span class="attrdetail"><b>Technik</b>${a.technik}</span><span class="attrdetail"><b>Kondition</b>${a.kondition}</span>${fussDetail(p)}
       </td></tr>`;
     };
     const attrBtn = p => `<button data-attr="${p.id}" title="Attribute ein-/ausblenden">${attrOffen.has(p.id) ? '▲' : '▼'}</button>`;
-    const aktionBank = p => `<td>${attrBtn(p)} <button class="danger" data-sell="${p.id}">Verkaufen</button></td>`;
+    const aktionBank = p => `<td>${attrBtn(p)} <button class="mdot mdot-${markierungen[p.id] || 'leer'}" data-mark="${p.id}" title="Spieler markieren (Farbe wechseln)">●</button></td>`;
     el.innerHTML = `<div class="panel"><h2>Aufstellung &amp; Kader (${sq.length} Spieler, Startelf ${inElf.size})</h2>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
         <label>Formation: <select id="formation">${Object.keys(FM.FORMATIONEN).map(f => `<option ${f === A.formation ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
@@ -398,10 +399,15 @@
       </div>
       <h3 style="margin-top:14px">Weiterer Kader (${bank.length} Spieler)</h3>
       <div class="tab-wrap"><table>
-        <tr><th>Spieler</th><th>Rolle</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
+        <tr><th>Spieler</th><th>Rolle</th><th class="num">Stärke</th><th>Nebenrollen</th><th class="num">Alter</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th class="num">Marktwert</th><th></th></tr>
         ${bank.map(p => `<tr draggable="true" data-dragpid="${p.id}" title="Ziehen: Spieler auf eine Position im Spielfeld ziehen"><td><b>${esc(p.name)}</b> <span style="color:var(--muted)">${esc(p.nation)}</span></td>${zellen(p)}${aktionBank(p)}</tr>${attrZeile(p)}`).join('')}
       </table></div></div>`;
-    el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sellDialog(Number(b.dataset.sell)));
+    el.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => {
+      const id = Number(b.dataset.mark);
+      const reihenfolge = ['', 'gruen', 'gelb', 'rot'];
+      markierungen[id] = reihenfolge[(reihenfolge.indexOf(markierungen[id] || '') + 1) % reihenfolge.length];
+      renderTab();
+    });
     el.querySelectorAll('[data-attr]').forEach(b => b.onclick = () => {
       const id = Number(b.dataset.attr);
       if (attrOffen.has(id)) attrOffen.delete(id); else attrOffen.add(id);
@@ -498,28 +504,6 @@
   function fitBar(f) {
     const col = f >= 75 ? 'var(--accent)' : f >= 50 ? 'var(--warn)' : 'var(--danger)';
     return `<span class="progress"><i style="width:${f}%;background:${col}"></i></span>`;
-  }
-
-  function sellDialog(pid) {
-    const p = G.squadMap[G.userClub].find(x => x.id === pid);
-    if (!p) return;
-    const vorschlag = Math.round(p.marktwert * 0.9 / 10000) * 10000;
-    app.insertAdjacentHTML('beforeend', `<div class="modal-bg" id="selldlg"><div class="modal">
-      <h2>Spieler verkaufen</h2>
-      <p><b>${esc(p.name)}</b> (${p.pos}, ${p.alter} J., Stärke ${FM.ovr(p)})<br>Marktwert: ${eur(p.marktwert)}</p>
-      <p style="margin:12px 0">Forderte Ablöse (€): <input id="sellprice" type="number" value="${vorschlag}" step="10000" style="width:160px"></p>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button onclick="this.closest('.modal-bg').remove()">Abbrechen</button>
-        <button class="primary" id="sellgo">Anbieten</button>
-      </div></div></div>`);
-    document.getElementById('sellgo').onclick = () => {
-      const preis = Number(document.getElementById('sellprice').value);
-      const r = FM.sellPlayer(G, pid, preis);
-      document.getElementById('selldlg').remove();
-      save();
-      alert(r.msg);
-      render();
-    };
   }
 
   function tabTaktik(el) {
