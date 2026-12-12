@@ -35,6 +35,13 @@ if (putSel) {
   const s0 = doc.querySelector('[data-slot="0"]');
   console.log('Aus Bank aufstellen ok:', s0 && s0.value === String(pid));
 }
+const attrBtn = doc.querySelector('[data-attr]');
+if (attrBtn) {
+  attrBtn.click();
+  console.log('Attribute aufklappen ok:', !!doc.querySelector('.attrrow'));
+  attrBtn.click();
+  console.log('Attribute zuklappen ok:', !doc.querySelector('.attrrow'));
+}
 
 doc.querySelectorAll('#nav button')[5].click();
 const buy = doc.querySelector('[data-buy]');

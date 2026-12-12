@@ -10,6 +10,7 @@
   let pick = { club: null, diff: 'profi' };
   let liveQueue = [], liveRes = null, liveMin = 0, liveTimer = null, liveDone = null;
   let tabelleLiga = 'BL';
+  const attrOffen = new Set();
 
   const $ = html => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -318,14 +319,18 @@
     const strength = FM.teamStrength(G, G.userClub, true);
     const inElf = new Set(A.slots.filter(s => s.pid != null).map(s => s.pid));
     const bank = sq.filter(p => !inElf.has(p.id));
-    const zellen = p => {
+    const zellen = p => `<td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
+      <td class="num">${formBar(p.form)}</td><td class="num">${fitBar(p.fitness)}</td>
+      <td>${statusBadge(p)}</td>
+      <td class="num">${eur(p.marktwert)}</td><td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td>`;
+    const attrZeile = p => {
+      if (!attrOffen.has(p.id)) return '';
       const a = p.attrs;
-      return `<td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
-        <td><div class="attrbars"><span title="Tempo">${a.tempo}</span><span title="Abschluss">${a.abschluss}</span><span title="Passspiel">${a.pass}</span><span title="Zweikampf">${a.zweikampf}</span><span title="Technik">${a.technik}</span><span title="Kondition">${a.kondition}</span></div></td>
-        <td class="num">${formBar(p.form)}</td><td class="num">${fitBar(p.fitness)}</td>
-        <td>${statusBadge(p)}</td>
-        <td class="num">${eur(p.marktwert)}</td><td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td>`;
+      return `<tr class="attrrow"><td colspan="12">
+        <span class="attrdetail"><b>Tempo</b>${a.tempo}</span><span class="attrdetail"><b>Abschluss</b>${a.abschluss}</span><span class="attrdetail"><b>Passspiel</b>${a.pass}</span><span class="attrdetail"><b>Zweikampf</b>${a.zweikampf}</span><span class="attrdetail"><b>Technik</b>${a.technik}</span><span class="attrdetail"><b>Kondition</b>${a.kondition}</span>
+      </td></tr>`;
     };
+    const attrBtn = p => `<button data-attr="${p.id}" title="Attribute ein-/ausblenden">${attrOffen.has(p.id) ? '▲ Attribute' : '▼ Attribute'}</button>`;
     const slotWahl = (i, p) => {
       const s = A.slots[i];
       const opts = sqOvr.map(x => {
@@ -335,25 +340,30 @@
       }).join('');
       return `<select data-slot="${i}"><option value="">— leer —</option>${opts}</select>`;
     };
-    const aktionBank = p => `<td><select data-put="${p.id}"><option value="">→ Aufstellen als…</option>${A.slots.map((s, si) => `<option value="${si}">${esc(s.rolle)}</option>`).join('')}</select> <button class="danger" data-sell="${p.id}">Verkaufen</button></td>`;
-    el.innerHTML = `<div class="panel"><h2>Kader &amp; Aufstellung (${sq.length} Spieler, Startelf ${inElf.size})</h2>
+    const aktionBank = p => `<td>${attrBtn(p)} <select data-put="${p.id}"><option value="">→ Aufstellen als…</option>${A.slots.map((s, si) => `<option value="${si}">${esc(s.rolle)}</option>`).join('')}</select> <button class="danger" data-sell="${p.id}">Verkaufen</button></td>`;
+    el.innerHTML = `<div class="panel"><h2>Aufstellung &amp; Kader (${sq.length} Spieler, Startelf ${inElf.size})</h2>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
         <label>Formation: <select id="formation">${Object.keys(FM.FORMATIONEN).map(f => `<option ${f === A.formation ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
         <label>Taktik: <select id="taktik">${FM.TAKTIK.map(t => `<option ${t === A.taktik ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Pressing: <select id="presse">${FM.PRESSE.map(t => `<option ${t === A.presse ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <button id="auto">Automatisch</button>
       </div>
-      <p style="margin-bottom:10px;color:var(--muted)">Teamstärke: TW ${Math.round(strength.tw)} · Abwehr ${Math.round(strength.ab)} · Mittelfeld ${Math.round(strength.mi)} · Sturm ${Math.round(strength.st)} — nach jedem Spieltag und jeder Pokalrunde landest du automatisch hier.</p>
+      <p style="margin-bottom:10px;color:var(--muted)">Teamstärke: TW ${Math.round(strength.tw)} · Abwehr ${Math.round(strength.ab)} · Mittelfeld ${Math.round(strength.mi)} · Sturm ${Math.round(strength.st)} — nach jedem Spieltag und jeder Pokalrunde landest du automatisch hier. Attribute pro Spieler über „▼ Attribute“.</p>
       <div class="tab-wrap"><table>
-        <tr><th>Rolle</th><th>Spieler</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th>Attribute</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
+        <tr><th>Rolle</th><th>Spieler</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
         ${A.slots.map((s, i) => {
           const p = s.pid != null ? sqOvr.find(x => x.id === s.pid) : null;
-          return `<tr class="hl"><td><span class="pos">${esc(s.rolle)}</span></td><td>${slotWahl(i, p)}</td>${p ? zellen(p) : '<td colspan="11"></td>'}<td></td></tr>`;
+          return `<tr class="hl"><td><span class="pos">${esc(s.rolle)}</span></td><td>${slotWahl(i, p)}</td>${p ? zellen(p) : '<td colspan="10"></td>'}<td>${p ? attrBtn(p) : ''}</td></tr>${p ? attrZeile(p) : ''}`;
         }).join('')}
-        <tr><td colspan="13"><b>Weiterer Kader (${bank.length} Spieler)</b></td></tr>
-        ${bank.map(p => `<tr><td style="color:var(--muted)">—</td><td><b>${esc(p.name)}</b> <span style="color:var(--muted)">${esc(p.nation)}</span></td>${zellen(p)}${aktionBank(p)}</tr>`).join('')}
+        <tr><td colspan="12"><b>Weiterer Kader (${bank.length} Spieler)</b></td></tr>
+        ${bank.map(p => `<tr><td style="color:var(--muted)">—</td><td><b>${esc(p.name)}</b> <span style="color:var(--muted)">${esc(p.nation)}</span></td>${zellen(p)}${aktionBank(p)}</tr>${attrZeile(p)}`).join('')}
       </table></div></div>`;
     el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sellDialog(Number(b.dataset.sell)));
+    el.querySelectorAll('[data-attr]').forEach(b => b.onclick = () => {
+      const id = Number(b.dataset.attr);
+      if (attrOffen.has(id)) attrOffen.delete(id); else attrOffen.add(id);
+      renderTab();
+    });
     document.getElementById('formation').onchange = e => {
       G.aufstellung = FM.autoLineup(G, G.userClub, e.target.value);
       render();
