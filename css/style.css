@@ -41,6 +41,7 @@ select, input {
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; }
+th.celrolle, td.celrolle { width: 1%; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
 tr:hover td { background: rgba(77, 163, 255, .06); }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .center { text-align: center; }

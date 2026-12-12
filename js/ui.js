@@ -361,7 +361,7 @@
       ['MITTELFELD', A.slots.filter(s => s.pos === 'MI')],
       ['STURM', A.slots.filter(s => s.pos === 'ST')]
     ];
-    const zellen = p => `<td><span class="posbadge pos-${p.pos}">${p.pos}</span></td><td class="num"><b>${FM.ovr(p)}</b></td><td>${nebenKurz(p) || '<span style="color:var(--muted)">—</span>'}</td><td class="num">${p.alter}</td>
+    const zellen = p => `<td class="celrolle"><span class="posbadge pos-${p.pos}">${p.pos}</span></td><td class="num"><b>${FM.ovr(p)}</b></td><td>${nebenKurz(p) || '<span style="color:var(--muted)">—</span>'}</td><td class="num">${p.alter}</td>
       <td class="num">${formBar(p.form)}</td><td class="num">${fitBar(p.fitness)}</td>
       <td>${statusBadge(p)}</td>
       <td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td><td class="num">${eur(p.marktwert)}</td>`;
@@ -399,7 +399,7 @@
       </div>
       <h3 style="margin-top:14px">Weiterer Kader (${bank.length} Spieler)</h3>
       <div class="tab-wrap"><table>
-        <tr><th>Spieler</th><th>Rolle</th><th class="num">Stärke</th><th>Nebenrollen</th><th class="num">Alter</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th class="num">Marktwert</th><th></th></tr>
+        <tr><th>Spieler</th><th class="celrolle">Rolle</th><th class="num">Stärke</th><th>Nebenrollen</th><th class="num">Alter</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th class="num">Marktwert</th><th></th></tr>
         ${bank.map(p => `<tr draggable="true" data-dragpid="${p.id}" title="Ziehen: Spieler auf eine Position im Spielfeld ziehen"><td><b>${esc(p.name)}</b> <span style="color:var(--muted)">${esc(p.nation)}</span></td>${zellen(p)}${aktionBank(p)}</tr>${attrZeile(p)}`).join('')}
       </table></div></div>`;
     el.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => {
