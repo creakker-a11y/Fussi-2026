@@ -101,6 +101,15 @@ tr:hover td { background: rgba(77, 163, 255, .06); }
 
 .pos { font-weight: 700; color: var(--accent2); white-space: nowrap; }
 .pos select { width: 100%; min-width: 190px; }
+.posbadge { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.pos-TW { background: #4a3a12; color: var(--gold); }
+.pos-AB { background: #12314a; color: #7fc0ff; }
+.pos-MI { background: #12402a; color: var(--accent); }
+.pos-ST { background: #451f23; color: #ff9b9b; }
+.pitch-card .r.pos-TW { color: var(--gold); }
+.pitch-card .r.pos-AB { color: #7fc0ff; }
+.pitch-card .r.pos-MI { color: var(--accent); }
+.pitch-card .r.pos-ST { color: #ff9b9b; }
 
 .matchday-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .matchday-bar .next { color: var(--muted); }

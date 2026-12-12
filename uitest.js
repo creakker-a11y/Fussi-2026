@@ -48,6 +48,28 @@ if (dndCards.length >= 2) {
   const after = doc.querySelectorAll('.pitch-card[data-pcard]');
   console.log('Drag & Drop Tausch ok:', after[0].querySelector('.n').textContent === nameB, '(' + nameA + ' <-> ' + nameB + ')');
 }
+const dndBank = doc.querySelectorAll('[data-dragpid]');
+const dndCardList = doc.querySelectorAll('.pitch-card[data-pcard]');
+if (dndBank.length && dndCardList.length) {
+  const bankName = dndBank[0].querySelector('td b').textContent;
+  const nachBank = bankName.split(/\s+/).slice(1).join(' ');
+  const dt2 = { setData(k, v) { this._d = v; }, getData() { return this._d; } };
+  const b1 = new w.Event('dragstart'); b1.dataTransfer = dt2; dndBank[0].dispatchEvent(b1);
+  const b2 = new w.Event('drop'); b2.dataTransfer = dt2; dndCardList[0].dispatchEvent(b2);
+  const karte = doc.querySelector('.pitch-card[data-pcard] .n').textContent;
+  console.log('Drag Bank -> Startelf ok:', karte.endsWith(nachBank), '(Bank: ' + bankName + ' -> Elf)');
+  const cards3 = doc.querySelectorAll('.pitch-card[data-pcard]');
+  const rows3 = doc.querySelectorAll('[data-dragpid]');
+  const starterKurz = cards3[cards3.length - 1].querySelector('.n').textContent;
+  const zielRow = rows3[0];
+  const zielName = zielRow.querySelector('td b').textContent;
+  const nachZiel = zielName.split(/\s+/).slice(1).join(' ');
+  const dt3 = { setData(k, v) { this._d = v; }, getData() { return this._d; } };
+  const s1 = new w.Event('dragstart'); s1.dataTransfer = dt3; cards3[cards3.length - 1].dispatchEvent(s1);
+  const s2 = new w.Event('drop'); s2.dataTransfer = dt3; zielRow.dispatchEvent(s2);
+  const twKarte = doc.querySelectorAll('.pitch-card[data-pcard] .n')[doc.querySelectorAll('.pitch-card[data-pcard]').length - 1].textContent;
+  console.log('Drag Startelf -> Bank-Tausch ok:', twKarte.endsWith(nachZiel), '(TW-Karte: ' + starterKurz + ' <-> ' + zielName + ')');
+}
 const putSel = doc.querySelector('[data-put]');
 if (putSel) {
   const pid = Number(putSel.dataset.put);

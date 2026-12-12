@@ -329,7 +329,7 @@
     const pitchCard = s => {
       const i = A.slots.indexOf(s);
       const p = s.pid != null ? sqOvr.find(x => x.id === s.pid) : null;
-      if (!p) return `<div class="pitch-card leer"><div class="r">${esc(s.rolle)}</div><div class="n">— leer —</div><div class="o">—</div></div>`;
+      if (!p) return `<div class="pitch-card leer" data-slot="${i}" title="Spieler aus dem Kader hierher ziehen"><div class="r pos-${s.pos}">${esc(s.rolle)}</div><div class="n">— leer —</div><div class="o">—</div></div>`;
       const ausfall = p.verletzt > 0 || p.gesperrt > 0;
       const attrs = attrOffen.has(p.id)
         ? `<div class="pcard-attrs">${Object.keys(ATTR_NAMEN).map(k => `<span class="attrdetail"><b>${ATTR_NAMEN[k]}</b>${p.attrs[k]}</span>`).join('')}</div>`
@@ -337,7 +337,7 @@
       const status = ausfall ? (p.verletzt > 0 ? ' 🚑' + p.verletzt : ' 🚫' + p.gesperrt) : '';
       return `<div class="pitch-card ${ausfall ? 'ausfall' : ''}" data-pcard="${p.id}" data-slot="${i}" draggable="true" title="Ziehen: Spieler tauschen · Klicken: Attribute">
         <button class="pcard-out" data-out="${i}" title="Aus der Startelf nehmen">×</button>
-        <div class="r">${esc(s.rolle)}</div>
+        <div class="r pos-${s.pos}">${esc(s.rolle)}</div>
         <div class="n">${esc(kurzname(p.name))}</div>
         <div class="o"><b>${FM.ovr(p)}</b>${status}</div>
         ${attrs}
@@ -349,7 +349,8 @@
       ['MITTELFELD', A.slots.filter(s => s.pos === 'MI')],
       ['STURM', A.slots.filter(s => s.pos === 'ST')]
     ];
-    const zellen = p => `<td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
+    const ersatzRolle = pos => ({ TW: 'Ersatz-TW', AB: 'Ersatz-Abwehr', MI: 'Ersatz-Mittelfeld', ST: 'Ersatz-Sturm' }[pos] || pos);
+    const zellen = p => `<td><span class="posbadge pos-${p.pos}">${ersatzRolle(p.pos)}</span></td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
       <td class="num">${formBar(p.form)}</td><td class="num">${fitBar(p.fitness)}</td>
       <td>${statusBadge(p)}</td>
       <td class="num">${eur(p.marktwert)}</td><td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td>`;
@@ -387,7 +388,7 @@
       </div>
       <h3 style="margin-top:14px">Weiterer Kader (${bank.length} Spieler)</h3>
       <div class="tab-wrap"><table>
-        <tr><th>Spieler</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
+        <tr><th>Spieler</th><th>Rolle</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
         ${bank.map(p => `<tr draggable="true" data-dragpid="${p.id}" title="Ziehen: Spieler auf eine Position im Spielfeld ziehen"><td><b>${esc(p.name)}</b> <span style="color:var(--muted)">${esc(p.nation)}</span></td>${zellen(p)}${aktionBank(p)}</tr>${attrZeile(p)}`).join('')}
       </table></div></div>`;
     el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sellDialog(Number(b.dataset.sell)));
@@ -426,10 +427,35 @@
         save(); render();
       });
     });
-    el.querySelectorAll('[data-dragpid]').forEach(tr => tr.addEventListener('dragstart', ev => {
-      ev.dataTransfer.setData('text/plain', JSON.stringify({ type: 'bank', pid: Number(tr.dataset.dragpid) }));
-      ev.dataTransfer.effectAllowed = 'move';
-    }));
+    el.querySelectorAll('[data-dragpid]').forEach(tr => {
+      tr.addEventListener('dragstart', ev => {
+        ev.dataTransfer.setData('text/plain', JSON.stringify({ type: 'bank', pid: Number(tr.dataset.dragpid) }));
+        ev.dataTransfer.effectAllowed = 'move';
+      });
+      tr.addEventListener('dragover', ev => { ev.preventDefault(); tr.classList.add('dragover'); });
+      tr.addEventListener('dragleave', () => tr.classList.remove('dragover'));
+      tr.addEventListener('drop', ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        tr.classList.remove('dragover');
+        const d = dragInfo(ev);
+        if (!d || d.type !== 'start' || d.slot == null) return;
+        A.slots[d.slot].pid = Number(tr.dataset.dragpid);
+        save(); render();
+      });
+    });
+    const pitchZone = el.querySelector('.pitch');
+    if (pitchZone) {
+      pitchZone.addEventListener('dragover', ev => { ev.preventDefault(); });
+      pitchZone.addEventListener('drop', ev => {
+        ev.preventDefault();
+        const d = dragInfo(ev);
+        if (!d || d.type !== 'bank' || d.pid == null) return;
+        const frei = A.slots.find(s => s.pid == null);
+        if (!frei) return;
+        frei.pid = d.pid;
+        save(); render();
+      });
+    }
     const bankZone = el.querySelector('.tab-wrap');
     if (bankZone) {
       bankZone.addEventListener('dragover', ev => { ev.preventDefault(); bankZone.classList.add('dragover'); });
