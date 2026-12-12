@@ -349,8 +349,7 @@
       ['MITTELFELD', A.slots.filter(s => s.pos === 'MI')],
       ['STURM', A.slots.filter(s => s.pos === 'ST')]
     ];
-    const ersatzRolle = pos => ({ TW: 'Ersatz-TW', AB: 'Ersatz-Abwehr', MI: 'Ersatz-Mittelfeld', ST: 'Ersatz-Sturm' }[pos] || pos);
-    const zellen = p => `<td><span class="posbadge pos-${p.pos}">${ersatzRolle(p.pos)}</span></td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
+    const zellen = p => `<td><span class="posbadge pos-${p.pos}">${p.pos}</span></td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
       <td class="num">${formBar(p.form)}</td><td class="num">${fitBar(p.fitness)}</td>
       <td>${statusBadge(p)}</td>
       <td class="num">${eur(p.marktwert)}</td><td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td>`;
