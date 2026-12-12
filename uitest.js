@@ -25,12 +25,10 @@ console.log('Tab-Wechsel ok');
 doc.querySelectorAll('#nav button')[1].click();
 const sellBtn = doc.querySelector('[data-sell]');
 if (sellBtn) { sellBtn.click(); const go = doc.getElementById('sellgo'); console.log('Verkaufsdialog:', !!go); if (go) go.click(); }
-
-doc.querySelectorAll('#nav button')[2].click();
 const auto = doc.getElementById('auto'); if (auto) auto.click();
 console.log('Auto-Aufstellung ok');
 
-doc.querySelectorAll('#nav button')[3].click();
+doc.querySelectorAll('#nav button')[5].click();
 const buy = doc.querySelector('[data-buy]');
 console.log('Markt-Eintrag vorhanden:', !!buy);
 if (buy) { w.alert = m => console.log('alert:', m); buy.click(); }
@@ -42,7 +40,7 @@ for (let i = 0; i < 6; i++) {
 }
 console.log('6 Spieltage quicksim ok');
 const activeTab = doc.querySelector('#nav button.active');
-console.log('Aktiver Tab nach Spieltag (sollte Aufstellung sein):', activeTab ? activeTab.textContent : '?');
+console.log('Aktiver Tab nach Spieltag (sollte Kader & Aufstellung sein):', activeTab ? activeTab.textContent : '?');
 
 const fsTab = Array.from(doc.querySelectorAll('#nav button')).find(b => b.textContent === 'Fan Shop');
 if (fsTab) {

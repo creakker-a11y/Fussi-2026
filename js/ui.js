@@ -70,7 +70,7 @@
 
   /* ---------------- Hauptgerüst ---------------- */
   const TABS = [
-    ['dashboard', 'Übersicht'], ['kader', 'Kader'], ['aufstellung', 'Aufstellung'], ['taktik', 'Training'],
+    ['dashboard', 'Übersicht'], ['kader', 'Kader & Aufstellung'], ['taktik', 'Training'],
     ['anlagen', 'Anlagen & Büro'], ['fanshop', 'Fan Shop'], ['transfer', 'Transfermarkt'], ['tabelle', 'Tabellen'], ['spielplan', 'Spielplan'],
     ['pokal', 'Pokal'], ['statistik', 'Statistik'], ['finanzen', 'Finanzen']
   ];
@@ -162,13 +162,13 @@
       if (um) userMatches.push(um);
     }
     if (quick || userMatches.length === 0) {
-      tab = 'aufstellung';
+      tab = 'kader';
       render();
       showResults(res, userMatches);
       return;
     }
     liveQueue = userMatches;
-    liveDone = () => { tab = 'aufstellung'; render(); showResults(res, userMatches); };
+    liveDone = () => { tab = 'kader'; render(); showResults(res, userMatches); };
     startLive();
   }
 
@@ -251,7 +251,7 @@
   function renderTab() {
     const el = document.getElementById('content');
     if (!el) return;
-    const fn = { dashboard: tabDashboard, kader: tabKader, aufstellung: tabAufstellung, taktik: tabTaktik, anlagen: tabAnlagen, fanshop: tabFanshop, transfer: tabTransfer, tabelle: tabTabelle, spielplan: tabSpielplan, pokal: tabPokal, statistik: tabStatistik, finanzen: tabFinanzen }[tab];
+    const fn = { dashboard: tabDashboard, kader: tabKader, taktik: tabTaktik, anlagen: tabAnlagen, fanshop: tabFanshop, transfer: tabTransfer, tabelle: tabTabelle, spielplan: tabSpielplan, pokal: tabPokal, statistik: tabStatistik, finanzen: tabFinanzen }[tab];
     el.innerHTML = '';
     fn(el);
   }
@@ -312,8 +312,45 @@
   }
 
   function tabKader(el) {
+    const A = G.aufstellung;
     const sq = G.squadMap[G.userClub].slice().sort((a, b) => a.pos.localeCompare(b.pos) || FM.ovr(b) - FM.ovr(a));
-    el.innerHTML = `<div class="panel"><h2>Kader (${sq.length} Spieler)</h2>
+    const sqOvr = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a));
+    const strength = FM.teamStrength(G, G.userClub, true);
+    el.innerHTML = `<div class="grid2">
+      <div class="panel"><h2>Aufstellung</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <label>Formation: <select id="formation">${Object.keys(FM.FORMATIONEN).map(f => `<option ${f === A.formation ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+          <label>Taktik: <select id="taktik">${FM.TAKTIK.map(t => `<option ${t === A.taktik ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+          <label>Pressing: <select id="presse">${FM.PRESSE.map(t => `<option ${t === A.presse ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+          <button id="auto">Automatisch</button>
+        </div>
+        <div class="slot-table">
+          ${A.slots.map((s, i) => {
+            const p = s.pid != null ? sqOvr.find(x => x.id === s.pid) : null;
+            const opts = sqOvr.map(x => {
+              const fit = FM.slotFit(x, s.pos);
+              const warn = fit < 100 ? ' ⚠' : '';
+              return `<option value="${x.id}" ${p && x.id === p.id ? 'selected' : ''}>${esc(x.name)} (${x.pos}, ${FM.ovr(x)}${warn})</option>`;
+            }).join('');
+            return `<div class="slot-row"><span class="pos">${esc(s.rolle)}</span><select data-slot="${i}"><option value="">— leer —</option>${opts}</select></div>`;
+          }).join('')}
+        </div>
+        <p style="margin-top:10px;color:var(--muted)">Teamstärke: TW ${Math.round(strength.tw)} · Abwehr ${Math.round(strength.ab)} · Mittelfeld ${Math.round(strength.mi)} · Sturm ${Math.round(strength.st)}</p>
+        <h3>Form &amp; Fitness der Aufstellung</h3>
+        ${A.slots.map(s => {
+          const p = s.pid != null ? sqOvr.find(x => x.id === s.pid) : null;
+          return p ? `<div class="resline"><span>${esc(p.name)}</span><span class="num">${formBar(p.form)} ${fitBar(p.fitness)}</span></div>` : '';
+        }).join('')}
+      </div>
+      <div class="panel"><h2>Kaderstatus</h2>
+        <p style="margin-bottom:10px;color:var(--muted)">Nach jedem Spieltag und jeder Pokalrunde landest du automatisch hier — prüfe verletzte und gesperrte Spieler und passe die Aufstellung an.</p>
+        <h3>Verletztenliste</h3>
+        ${G.squadMap[G.userClub].filter(p => p.verletzt > 0).map(p => `<div class="msg">🚑 ${esc(p.name)} — ${p.verletzt} Woche(n)</div>`).join('') || '<i>Niemand verletzt.</i>'}
+        <h3>Gesperrte</h3>
+        ${G.squadMap[G.userClub].filter(p => p.gesperrt > 0).map(p => `<div class="msg">🚫 ${esc(p.name)} — ${p.gesperrt} Spieltag(e)</div>`).join('') || '<i>Niemand gesperrt.</i>'}
+      </div>
+    </div>
+    <div class="panel"><h2>Kader (${sq.length} Spieler)</h2>
       <div class="tab-wrap"><table>
         <tr><th>Name</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th>Attribute</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
         ${sq.map(p => {
@@ -328,6 +365,21 @@
         }).join('')}
       </table></div></div>`;
     el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sellDialog(Number(b.dataset.sell)));
+    document.getElementById('formation').onchange = e => {
+      G.aufstellung = FM.autoLineup(G, G.userClub, e.target.value);
+      render();
+    };
+    document.getElementById('taktik').onchange = e => { A.taktik = e.target.value; save(); };
+    document.getElementById('presse').onchange = e => { A.presse = e.target.value; save(); };
+    document.getElementById('auto').onclick = () => {
+      G.aufstellung = FM.autoLineup(G, G.userClub, A.formation);
+      render();
+    };
+    el.querySelectorAll('[data-slot]').forEach(sel => sel.onchange = () => {
+      const i = Number(sel.dataset.slot);
+      A.slots[i].pid = sel.value === '' ? null : Number(sel.value);
+      save(); render();
+    });
   }
 
   function formBar(f) {
@@ -359,61 +411,6 @@
       alert(r.msg);
       render();
     };
-  }
-
-  function tabAufstellung(el) {
-    const A = G.aufstellung;
-    const sq = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a));
-    const strength = FM.teamStrength(G, G.userClub, true);
-    el.innerHTML = `<div class="grid2">
-      <div class="panel"><h2>Aufstellung</h2>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-          <label>Formation: <select id="formation">${Object.keys(FM.FORMATIONEN).map(f => `<option ${f === A.formation ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
-          <label>Taktik: <select id="taktik">${FM.TAKTIK.map(t => `<option ${t === A.taktik ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-          <label>Pressing: <select id="presse">${FM.PRESSE.map(t => `<option ${t === A.presse ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-          <button id="auto">Automatisch</button>
-        </div>
-        <div class="slot-table">
-          ${A.slots.map((s, i) => {
-            const p = s.pid != null ? sq.find(x => x.id === s.pid) : null;
-            const opts = sq.map(x => {
-              const fit = FM.slotFit(x, s.pos);
-              const warn = fit < 100 ? ' ⚠' : '';
-              return `<option value="${x.id}" ${p && x.id === p.id ? 'selected' : ''}>${esc(x.name)} (${x.pos}, ${FM.ovr(x)}${warn})</option>`;
-            }).join('');
-            return `<div class="slot-row"><span class="pos">${esc(s.rolle)}</span><select data-slot="${i}"><option value="">— leer —</option>${opts}</select></div>`;
-          }).join('')}
-        </div>
-        <p style="margin-top:10px;color:var(--muted)">Teamstärke: TW ${Math.round(strength.tw)} · Abwehr ${Math.round(strength.ab)} · Mittelfeld ${Math.round(strength.mi)} · Sturm ${Math.round(strength.st)}</p>
-      </div>
-      <div class="panel"><h2>Kaderstatus</h2>
-        <p style="margin-bottom:10px;color:var(--muted)">Nach jedem Spieltag und jeder Pokalrunde landest du automatisch hier — prüfe verletzte und gesperrte Spieler und passe die Aufstellung an.</p>
-        <h3>Verletztenliste</h3>
-        ${G.squadMap[G.userClub].filter(p => p.verletzt > 0).map(p => `<div class="msg">🚑 ${esc(p.name)} — ${p.verletzt} Woche(n)</div>`).join('') || '<i>Niemand verletzt.</i>'}
-        <h3>Gesperrte</h3>
-        ${G.squadMap[G.userClub].filter(p => p.gesperrt > 0).map(p => `<div class="msg">🚫 ${esc(p.name)} — ${p.gesperrt} Spieltag(e)</div>`).join('') || '<i>Niemand gesperrt.</i>'}
-        <h3>Form &amp; Fitness der Aufstellung</h3>
-        ${A.slots.map(s => {
-          const p = s.pid != null ? sq.find(x => x.id === s.pid) : null;
-          return p ? `<div class="resline"><span>${esc(p.name)}</span><span class="num">${formBar(p.form)} ${fitBar(p.fitness)}</span></div>` : '';
-        }).join('')}
-      </div>
-    </div>`;
-    document.getElementById('formation').onchange = e => {
-      G.aufstellung = FM.autoLineup(G, G.userClub, e.target.value);
-      render();
-    };
-    document.getElementById('taktik').onchange = e => { A.taktik = e.target.value; save(); };
-    document.getElementById('presse').onchange = e => { A.presse = e.target.value; save(); };
-    document.getElementById('auto').onclick = () => {
-      G.aufstellung = FM.autoLineup(G, G.userClub, A.formation);
-      render();
-    };
-    el.querySelectorAll('[data-slot]').forEach(sel => sel.onchange = () => {
-      const i = Number(sel.dataset.slot);
-      A.slots[i].pid = sel.value === '' ? null : Number(sel.value);
-      save(); render();
-    });
   }
 
   function tabTaktik(el) {
