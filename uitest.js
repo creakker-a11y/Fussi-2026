@@ -27,6 +27,14 @@ const sellBtn = doc.querySelector('[data-sell]');
 if (sellBtn) { sellBtn.click(); const go = doc.getElementById('sellgo'); console.log('Verkaufsdialog:', !!go); if (go) go.click(); }
 const auto = doc.getElementById('auto'); if (auto) auto.click();
 console.log('Auto-Aufstellung ok');
+const putSel = doc.querySelector('[data-put]');
+if (putSel) {
+  const pid = Number(putSel.dataset.put);
+  putSel.value = '0';
+  putSel.onchange();
+  const s0 = doc.querySelector('[data-slot="0"]');
+  console.log('Aus Bank aufstellen ok:', s0 && s0.value === String(pid));
+}
 
 doc.querySelectorAll('#nav button')[5].click();
 const buy = doc.querySelector('[data-buy]');

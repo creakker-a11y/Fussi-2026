@@ -316,53 +316,42 @@
     const sq = G.squadMap[G.userClub].slice().sort((a, b) => a.pos.localeCompare(b.pos) || FM.ovr(b) - FM.ovr(a));
     const sqOvr = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a));
     const strength = FM.teamStrength(G, G.userClub, true);
-    el.innerHTML = `<div class="grid2">
-      <div class="panel"><h2>Aufstellung</h2>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-          <label>Formation: <select id="formation">${Object.keys(FM.FORMATIONEN).map(f => `<option ${f === A.formation ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
-          <label>Taktik: <select id="taktik">${FM.TAKTIK.map(t => `<option ${t === A.taktik ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-          <label>Pressing: <select id="presse">${FM.PRESSE.map(t => `<option ${t === A.presse ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-          <button id="auto">Automatisch</button>
-        </div>
-        <div class="slot-table">
-          ${A.slots.map((s, i) => {
-            const p = s.pid != null ? sqOvr.find(x => x.id === s.pid) : null;
-            const opts = sqOvr.map(x => {
-              const fit = FM.slotFit(x, s.pos);
-              const warn = fit < 100 ? ' ⚠' : '';
-              return `<option value="${x.id}" ${p && x.id === p.id ? 'selected' : ''}>${esc(x.name)} (${x.pos}, ${FM.ovr(x)}${warn})</option>`;
-            }).join('');
-            return `<div class="slot-row"><span class="pos">${esc(s.rolle)}</span><select data-slot="${i}"><option value="">— leer —</option>${opts}</select></div>`;
-          }).join('')}
-        </div>
-        <p style="margin-top:10px;color:var(--muted)">Teamstärke: TW ${Math.round(strength.tw)} · Abwehr ${Math.round(strength.ab)} · Mittelfeld ${Math.round(strength.mi)} · Sturm ${Math.round(strength.st)}</p>
-        <h3>Form &amp; Fitness der Aufstellung</h3>
-        ${A.slots.map(s => {
-          const p = s.pid != null ? sqOvr.find(x => x.id === s.pid) : null;
-          return p ? `<div class="resline"><span>${esc(p.name)}</span><span class="num">${formBar(p.form)} ${fitBar(p.fitness)}</span></div>` : '';
-        }).join('')}
+    const inElf = new Set(A.slots.filter(s => s.pid != null).map(s => s.pid));
+    const bank = sq.filter(p => !inElf.has(p.id));
+    const zellen = p => {
+      const a = p.attrs;
+      return `<td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
+        <td><div class="attrbars"><span title="Tempo">${a.tempo}</span><span title="Abschluss">${a.abschluss}</span><span title="Passspiel">${a.pass}</span><span title="Zweikampf">${a.zweikampf}</span><span title="Technik">${a.technik}</span><span title="Kondition">${a.kondition}</span></div></td>
+        <td class="num">${formBar(p.form)}</td><td class="num">${fitBar(p.fitness)}</td>
+        <td>${statusBadge(p)}</td>
+        <td class="num">${eur(p.marktwert)}</td><td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td>`;
+    };
+    const slotWahl = (i, p) => {
+      const s = A.slots[i];
+      const opts = sqOvr.map(x => {
+        const fit = FM.slotFit(x, s.pos);
+        const warn = fit < 100 ? ' ⚠' : '';
+        return `<option value="${x.id}" ${p && x.id === p.id ? 'selected' : ''}>${esc(x.name)} (${x.pos}, ${FM.ovr(x)}${warn})</option>`;
+      }).join('');
+      return `<select data-slot="${i}"><option value="">— leer —</option>${opts}</select>`;
+    };
+    const aktionBank = p => `<td><select data-put="${p.id}"><option value="">→ Aufstellen als…</option>${A.slots.map((s, si) => `<option value="${si}">${esc(s.rolle)}</option>`).join('')}</select> <button class="danger" data-sell="${p.id}">Verkaufen</button></td>`;
+    el.innerHTML = `<div class="panel"><h2>Kader &amp; Aufstellung (${sq.length} Spieler, Startelf ${inElf.size})</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <label>Formation: <select id="formation">${Object.keys(FM.FORMATIONEN).map(f => `<option ${f === A.formation ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+        <label>Taktik: <select id="taktik">${FM.TAKTIK.map(t => `<option ${t === A.taktik ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>Pressing: <select id="presse">${FM.PRESSE.map(t => `<option ${t === A.presse ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <button id="auto">Automatisch</button>
       </div>
-      <div class="panel"><h2>Kaderstatus</h2>
-        <p style="margin-bottom:10px;color:var(--muted)">Nach jedem Spieltag und jeder Pokalrunde landest du automatisch hier — prüfe verletzte und gesperrte Spieler und passe die Aufstellung an.</p>
-        <h3>Verletztenliste</h3>
-        ${G.squadMap[G.userClub].filter(p => p.verletzt > 0).map(p => `<div class="msg">🚑 ${esc(p.name)} — ${p.verletzt} Woche(n)</div>`).join('') || '<i>Niemand verletzt.</i>'}
-        <h3>Gesperrte</h3>
-        ${G.squadMap[G.userClub].filter(p => p.gesperrt > 0).map(p => `<div class="msg">🚫 ${esc(p.name)} — ${p.gesperrt} Spieltag(e)</div>`).join('') || '<i>Niemand gesperrt.</i>'}
-      </div>
-    </div>
-    <div class="panel"><h2>Kader (${sq.length} Spieler)</h2>
+      <p style="margin-bottom:10px;color:var(--muted)">Teamstärke: TW ${Math.round(strength.tw)} · Abwehr ${Math.round(strength.ab)} · Mittelfeld ${Math.round(strength.mi)} · Sturm ${Math.round(strength.st)} — nach jedem Spieltag und jeder Pokalrunde landest du automatisch hier.</p>
       <div class="tab-wrap"><table>
-        <tr><th>Name</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th>Attribute</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
-        ${sq.map(p => {
-          const a = p.attrs;
-          return `<tr><td><b>${esc(p.name)}</b> <span style="color:var(--muted)">${esc(p.nation)}</span></td>
-            <td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
-            <td><div class="attrbars"><span title="Tempo">${a.tempo}</span><span title="Abschluss">${a.abschluss}</span><span title="Passspiel">${a.pass}</span><span title="Zweikampf">${a.zweikampf}</span><span title="Technik">${a.technik}</span><span title="Kondition">${a.kondition}</span></div></td>
-            <td class="num">${formBar(p.form)}</td><td class="num">${fitBar(p.fitness)}</td>
-            <td>${statusBadge(p)}</td>
-            <td class="num">${eur(p.marktwert)}</td><td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td>
-            <td><button class="danger" data-sell="${p.id}">Verkaufen</button></td></tr>`;
+        <tr><th>Rolle</th><th>Spieler</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th>Attribute</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
+        ${A.slots.map((s, i) => {
+          const p = s.pid != null ? sqOvr.find(x => x.id === s.pid) : null;
+          return `<tr class="hl"><td><span class="pos">${esc(s.rolle)}</span></td><td>${slotWahl(i, p)}</td>${p ? zellen(p) : '<td colspan="11"></td>'}<td></td></tr>`;
         }).join('')}
+        <tr><td colspan="13"><b>Weiterer Kader (${bank.length} Spieler)</b></td></tr>
+        ${bank.map(p => `<tr><td style="color:var(--muted)">—</td><td><b>${esc(p.name)}</b> <span style="color:var(--muted)">${esc(p.nation)}</span></td>${zellen(p)}${aktionBank(p)}</tr>`).join('')}
       </table></div></div>`;
     el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sellDialog(Number(b.dataset.sell)));
     document.getElementById('formation').onchange = e => {
@@ -378,6 +367,11 @@
     el.querySelectorAll('[data-slot]').forEach(sel => sel.onchange = () => {
       const i = Number(sel.dataset.slot);
       A.slots[i].pid = sel.value === '' ? null : Number(sel.value);
+      save(); render();
+    });
+    el.querySelectorAll('[data-put]').forEach(sel => sel.onchange = () => {
+      if (sel.value === '') return;
+      A.slots[Number(sel.value)].pid = Number(sel.dataset.put);
       save(); render();
     });
   }

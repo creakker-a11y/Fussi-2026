@@ -99,9 +99,8 @@ tr:hover td { background: rgba(77, 163, 255, .06); }
 .clubpick .lg { color: var(--muted); font-size: 11px; }
 .optrow { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 20px; flex-wrap: wrap; }
 
-.slot-row { display: grid; grid-template-columns: 90px 1fr; gap: 10px; align-items: center; margin-bottom: 6px; }
-.slot-row .pos { font-weight: 700; color: var(--accent2); }
-.slot-row select { width: 100%; }
+.pos { font-weight: 700; color: var(--accent2); white-space: nowrap; }
+.pos select { width: 100%; min-width: 190px; }
 
 .matchday-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .matchday-bar .next { color: var(--muted); }
