@@ -286,7 +286,7 @@
     const used = new Set();
     const add = (pos, rollen) => {
       for (let i = 0; i < rollen.length; i++) {
-        let best = null, bs = -1;
+        let best = null, bs = -Infinity;
         for (const p of squad) {
           if (used.has(p.id)) continue;
           const s = slotFit(p, pos) * (0.55 + ovr(p) / 200) - (p.verletzt > 0 ? 1000 : 0) - (p.gesperrt > 0 ? 1000 : 0);
@@ -323,7 +323,7 @@
     // Ausfälle automatisch ersetzen
     for (const pos of ['TW', 'AB', 'MI', 'ST']) {
       while (groups[pos].length < lineup.slots.filter(s => s.pos === pos).length) {
-        let best = null, bs = -1;
+        let best = null, bs = -Infinity;
         for (const p of squad) {
           if (used.has(p.id) || p.verletzt > 0 || p.gesperrt > 0) continue;
           const s = slotFit(p, pos) * (0.55 + ovr(p) / 200);
@@ -346,7 +346,7 @@
     let tw = groups.TW.length ? eff(groups.TW[0]) : 30;
     return {
       tw, ab: avg(groups.AB), mi: avg(groups.MI), st: avg(groups.ST),
-      lineup,
+      lineup, groups,
       n: groups.TW.length + groups.AB.length + groups.MI.length + groups.ST.length
     };
   }
@@ -385,19 +385,11 @@
     const defA = (A.ab * 0.75 + A.tw * 0.25) * ta.def;
     const conv = (atk, def) => clamp(0.42 * atk / (atk + def * 0.95), 0.10, 0.45);
 
-    // Spielerpools pro Team (nur Spieler in der Aufstellung)
-    function pools(T, clubId) {
-      const byId = new Map(st.squadMap[clubId].map(p => [p.id, p]));
-      const g = { TW: [], AB: [], MI: [], ST: [] };
-      for (const s of T.lineup.slots) {
-        const p = s.pid != null ? byId.get(s.pid) : null;
-        if (p) g[s.pos].push(p);
-      }
-      return g;
-    }
-    const PH = pools(H, homeId), PA = pools(A, awayId);
+    // Spielerpools: aufgelöste Aufstellungsgruppen (inkl. automatischem Ausfall-Ersatz)
+    const PH = H.groups, PA = A.groups;
     function scorer(T, g) {
       const all = g.AB.concat(g.MI, g.ST);
+      if (!all.length) return null;
       const w = all.map(p => {
         let x = p.attrs.abschluss + p.attrs.technik / 2;
         if (p.pos === 'ST') x *= 2.2; else if (p.pos === 'MI') x *= 1.1; else x *= 0.35;
@@ -426,8 +418,11 @@
     }
 
     let goalsH = 0, goalsA = 0;
-    const injH = 0.014 * (((st.clubs[homeId].infra || {}).trainingsplatz || 1) === 1 ? 1 : 1 - 0.08 * (((st.clubs[homeId].infra || {}).trainingsplatz || 1) - 1));
-    const injA = 0.014 * (((st.clubs[awayId].infra || {}).trainingsplatz || 1) === 1 ? 1 : 1 - 0.08 * (((st.clubs[awayId].infra || {}).trainingsplatz || 1) - 1));
+    // Verletzungsrisiko pro Team und Spiel: max. 10 %, Trainingsplatz senkt es
+    const LH = ((st.clubs[homeId].infra || {}).trainingsplatz) || 1;
+    const LA = ((st.clubs[awayId].infra || {}).trainingsplatz) || 1;
+    const pInjH = Math.min(0.10, 0.10 * (1 - 0.08 * (LH - 1)));
+    const pInjA = Math.min(0.10, 0.10 * (1 - 0.08 * (LA - 1)));
     const chances = [];
     for (let i = 0; i < Math.round(chH); i++) chances.push({ t: 'H' });
     for (let i = 0; i < Math.round(chA); i++) chances.push({ t: 'A' });
@@ -440,6 +435,7 @@
       const g = home ? PH : PA, T = home ? H : A, opp = home ? A : H;
       if (rng() < (home ? pConvH : pConvA)) {
         const sc = scorer(T, g);
+        if (!sc) continue;
         sc.tore++;
         const as = rng() < 0.62 ? assister(T, g, sc.id) : null;
         if (as) as.assists++;
@@ -460,16 +456,19 @@
           }
         }
       }
-      // Verletzungen (Trainingsplatz-qualität senkt das Risiko)
-      if (rng() < (home ? injH : injA)) {
-        const all = g.AB.concat(g.MI, g.ST, g.TW);
+    }
+    // Verletzungen: höchstens eine pro Team und Spiel, Risiko maximal 10 %
+    for (const [g, cid, pInj] of [[PH, homeId, pInjH], [PA, awayId, pInjA]]) {
+      if (rng() < pInj) {
+        const all = g.TW.concat(g.AB, g.MI, g.ST);
         if (all.length) {
           const ip = all[Math.floor(rng() * all.length)];
           ip.verletzt = rint(rng, 1, 8);
-          events.push({ min, typ: 'verl', team: home ? homeId : awayId, pid: ip.id, name: ip.name, wochen: ip.verletzt });
+          events.push({ min: rint(rng, 1, 93), typ: 'verl', team: cid, pid: ip.id, name: ip.name, wochen: ip.verletzt });
         }
       }
     }
+    events.sort((a, b) => a.min - b.min);
     // Fitness & Form & Ratings
     const updTeam = (T, g, scored, conced) => {
       for (const pos of ['TW', 'AB', 'MI', 'ST']) for (const p of g[pos]) {

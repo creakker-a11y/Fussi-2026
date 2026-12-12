@@ -460,7 +460,7 @@
     const c = G.clubs[G.userClub];
     const eff = FM.infraEffects(c);
     const kats = [
-      ['trainingsplatz', 'Trainingsplatz', 'Verbessert die Wirkung jedes Trainingstags, beschleunigt die Fitness-Erholung und senkt das Verletzungsrisiko pro Spiel um 8 % pro Stufe.'],
+      ['trainingsplatz', 'Trainingsplatz', 'Verbessert die Wirkung jedes Trainingstags, beschleunigt die Fitness-Erholung und senkt das Verletzungsrisiko pro Spiel um 8 % pro Stufe (maximal 10 % pro Team und Spiel).'],
       ['stadionumfeld', 'Stadionumfeld', 'Mehr Zuschauer pro Heimspiel (+2 % Auslastung je Stufe) und stärkeres Fan-Wachstum am Saisonende.'],
       ['geschaeftsstelle', 'Geschäftsbüro', 'Professionelles Büro: +7 % TV- und Sponsoreneinnahmen pro Stufe.'],
       ['fanshop', 'Fan Shop', 'Steigert die Merchandising-Einnahmen um 30 % pro Stufe.']
