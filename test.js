@@ -103,6 +103,38 @@ const myP = st.squadMap[st.userClub][0];
 const r2 = FM.sellPlayer(st, myP.id, Math.round(myP.marktwert * 0.8));
 assert(r2.ok, 'Verkauf erfolgreich: ' + r2.msg);
 
+// Transferbudget-Deckel 30 Mio.
+assert(FM.BUDGET_MAX === 30000000, 'Transferbudget-Deckel: 30 Mio.');
+st.clubs[st.userClub].budget = 29500000;
+const kap = st.squadMap[st.userClub].find(p => p.pos !== 'TW');
+if (kap) {
+  const rCap = FM.sellPlayer(st, kap.id, 5000000);
+  if (rCap.ok) assert(st.clubs[st.userClub].budget <= FM.BUDGET_MAX, 'Deckel greift nach Verkauf (max. 30 Mio.)');
+}
+
+// Bank: Kredit
+const ub = st.clubs[st.userClub];
+const geldVor = ub.geld;
+const rk = FM.kreditAufnehmen(st, 10000000);
+assert(rk.ok, 'Kredit aufgenommen');
+assert(ub.geld === geldVor + 10000000, 'Kreditbetrag aufs Vereinskonto');
+assert(ub.kredite.length === 1, 'Ein Kredit l\u00e4uft');
+const rate = ub.kredite[0].wochenRate;
+FM.bankUpdate(st);
+assert(ub.geld === geldVor + 10000000 - rate, 'Wochenrate abgebucht');
+assert(ub.kredite[0].restWochen === FM.BANK_KREDIT_WOCHEN - 1, 'Restlaufzeit sinkt');
+assert(FM.kreditAufnehmen(st, 99999999999).ok === false, 'Kreditbetrag gedeckelt (max. 50 Mio.)');
+
+// Bank: Festgeldanlage
+ub.kredite = [];
+ub.geld = 20000000;
+const ra = FM.festAnlegen(st, 5000000, 8);
+assert(ra.ok && ub.geld === 15000000, 'Anlage vom Konto abgebucht');
+for (let i = 0; i < 8; i++) FM.bankUpdate(st);
+assert(ub.geld === 15000000 + Math.round(5000000 * 1.02), 'Anlage bei F\u00e4lligkeit inkl. Zins ausgezahlt');
+assert(ub.festanlagen.length === 0, 'Anlage nach F\u00e4lligkeit abgeschlossen');
+assert(FM.festAnlegen(st, 999999999, 8).ok === false, 'Anlage ohne Deckung abgelehnt');
+
 // Save / Load
 const json = FM.saveGame(st);
 const st2 = FM.loadGame(json);
@@ -118,6 +150,8 @@ const st3 = FM.loadGame(JSON.stringify(alt));
 assert(st3.clubs.every(c => c.infra && c.infra.trainingsplatz >= 1), 'Migration: Infrastruktur');
 assert(st3.trainingswoche.length === 5 && Object.keys(st3.trainingAI).length > 0, 'Migration: Trainingsplan');
 assert(Array.isArray(st3.shop) && st3.shop.length > 0, 'Migration: Fan-Shop-Sortiment');
+assert(Array.isArray(st3.clubs[st3.userClub].kredite) && Array.isArray(st3.clubs[st3.userClub].festanlagen), 'Migration: Bank (Kredite, Festanlagen)');
+assert(st3.clubs[st3.userClub].budget <= FM.BUDGET_MAX, 'Migration: Budget-Deckel');
 
 // Anlagen-Ausbau
 const c0 = st.clubs[st.userClub];

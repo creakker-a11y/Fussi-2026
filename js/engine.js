@@ -177,6 +177,74 @@
 
   function defaultTrainingswoche() { return ['Ausgleich', 'Technik', 'Zweikampf', 'Ausdauer', 'Sprint']; }
 
+  /* ---------------- Bank ---------------- */
+  const BUDGET_MAX = 30000000;
+  const BANK_KREDIT_ZINS = 0.08;
+  const BANK_KREDIT_WOCHEN = 34;
+  const BANK_ANLAGEN = [
+    { wochen: 8, zins: 0.02 },
+    { wochen: 16, zins: 0.045 },
+    { wochen: 34, zins: 0.10 }
+  ];
+
+  function clampBudget(c) { c.budget = clamp(Math.round(c.budget), 0, BUDGET_MAX); }
+
+  function kreditAufnehmen(st, betrag) {
+    const c = st.clubs[st.userClub];
+    c.kredite = c.kredite || [];
+    betrag = Math.round(Number(betrag) || 0);
+    if (betrag <= 0) return { ok: false, msg: 'Ung\u00fcltiger Kreditbetrag.' };
+    if (betrag > 50000000) return { ok: false, msg: 'Maximal 50.000.000 \u20ac pro Kredit.' };
+    if (c.kredite.length >= 3) return { ok: false, msg: 'Es laufen bereits drei Kredite \u2014 tilge zuerst einen.' };
+    const rate = Math.ceil(betrag * (1 + BANK_KREDIT_ZINS) / BANK_KREDIT_WOCHEN / 1000) * 1000;
+    c.kredite.push({ betrag, zinssatz: BANK_KREDIT_ZINS, wochen: BANK_KREDIT_WOCHEN, restWochen: BANK_KREDIT_WOCHEN, wochenRate: rate, restSchuld: rate * BANK_KREDIT_WOCHEN });
+    c.geld += betrag;
+    const t = 'Kredit \u00fcber ' + betrag.toLocaleString('de-DE') + ' \u20ac aufgenommen. R\u00fcckzahlung: ' + rate.toLocaleString('de-DE') + ' \u20ac pro Woche (' + Math.round(BANK_KREDIT_ZINS * 100) + ' % Zins, ' + BANK_KREDIT_WOCHEN + ' Wochen).';
+    msg(st, t, 'warnung');
+    return { ok: true, msg: t };
+  }
+
+  function festAnlegen(st, betrag, wochen) {
+    const c = st.clubs[st.userClub];
+    c.festanlagen = c.festanlagen || [];
+    const angebot = BANK_ANLAGEN.find(a => a.wochen === wochen);
+    if (!angebot) return { ok: false, msg: 'Unbekannte Laufzeit.' };
+    betrag = Math.round(Number(betrag) || 0);
+    if (betrag <= 0) return { ok: false, msg: 'Ung\u00fcltiger Anlagebetrag.' };
+    if (betrag > c.geld) return { ok: false, msg: 'Nicht genug Geld auf dem Vereinskonto.' };
+    c.geld -= betrag;
+    c.festanlagen.push({ betrag, wochen, zins: angebot.zins, restWochen: wochen });
+    const t = 'Festgeldanlage \u00fcber ' + betrag.toLocaleString('de-DE') + ' \u20ac f\u00fcr ' + wochen + ' Wochen zu ' + (angebot.zins * 100).toLocaleString('de-DE') + ' % abgeschlossen. Auszahlung bei F\u00e4lligkeit: ' + Math.round(betrag * (1 + angebot.zins)).toLocaleString('de-DE') + ' \u20ac.';
+    msg(st, t, 'info');
+    return { ok: true, msg: t };
+  }
+
+  function bankUpdate(st) {
+    const c = st.clubs[st.userClub];
+    c.kredite = c.kredite || [];
+    c.festanlagen = c.festanlagen || [];
+    let zinslast = 0, anlageErg = 0;
+    c.kredite = c.kredite.filter(k => {
+      c.geld -= k.wochenRate;
+      zinslast += k.wochenRate;
+      k.restSchuld -= k.wochenRate;
+      k.restWochen--;
+      return k.restWochen > 0 && k.restSchuld > 0;
+    });
+    c.festanlagen = c.festanlagen.filter(a => {
+      a.restWochen--;
+      if (a.restWochen <= 0) {
+        const aus = Math.round(a.betrag * (1 + a.zins));
+        c.geld += aus;
+        anlageErg += aus - a.betrag;
+        msg(st, 'Festgeldanlage f\u00e4llig: ' + aus.toLocaleString('de-DE') + ' \u20ac (davon ' + (aus - a.betrag).toLocaleString('de-DE') + ' \u20ac Zinsen) dem Vereinskonto gutgeschrieben.', 'info');
+        return false;
+      }
+      return true;
+    });
+    c._bank = { zinslast, anlageErg };
+  }
+
   /* ---------------- Fan Shop ---------------- */
   const SHOP_MAX = 10;
   const SHOP_ARTIKEL = [
@@ -293,7 +361,7 @@
       c.gehaltSumme = wg;
       c.tvEinnahmen = tv[c.liga];
       c.geld = Math.round((tv[c.liga] * 0.5 + c.kapazitaet * 2) / 10000) * 10000;
-      c.budget = Math.round(tv[c.liga] * (c.liga === 'BL' ? 2.2 : c.liga === 'BL2' ? 2.2 : 1.2) / 10000) * 10000;
+      c.budget = Math.min(Math.round(tv[c.liga] * (c.liga === 'BL' ? 2.2 : c.liga === 'BL2' ? 2.2 : 1.2) / 10000) * 10000, BUDGET_MAX);
     });
     // Freie Spieler
     const freie = [];
@@ -334,7 +402,7 @@
     const uc = clubs[clubId];
     uc.isUser = true;
     const diff = DIFF[difficulty];
-    uc.budget = Math.round(uc.budget * diff.budgetF / 10000) * 10000;
+    uc.budget = Math.min(Math.round(uc.budget * diff.budgetF / 10000) * 10000, BUDGET_MAX);
     st.board = { ziel: boardZiel(st), vertrauen: 60 };
     st.aufstellung = autoLineup(st, clubId, '4-4-2');
     st.cup = initCup(st, rng);
@@ -696,7 +764,7 @@
     const buyers = ['BL', 'BL2', 'L3'].flatMap(l => st.ligaTeams[l]).filter(id => id !== st.userClub);
     const buyer = buyers[Math.floor(FM.__rng() * buyers.length)];
     const fee = Math.round(preis / 10000) * 10000;
-    uc.budget += fee;
+    uc.budget = Math.min(BUDGET_MAX, uc.budget + fee);
     sq.splice(idx, 1);
     st.squadMap[buyer].push(p);
     p.verein = buyer;
@@ -827,6 +895,7 @@
         let delta = tv + merch + shop - wages - staff - eff.upkeep;
         c.geld += delta;
         c._letzteWoche = { tv, merch, shop, wages, staff, infra: eff.upkeep, delta };
+        if (id === st.userClub) bankUpdate(st);
         if (c.geld < 0) {
           c.geld += Math.max(0, c.budget); c.budget = 0;
           if (c.geld < 0) msg(st, c.name + ' ist zahlungsunfähig!', 'warnung');
@@ -998,6 +1067,10 @@
         st.trainingAI[id] = D.TRAINING[Math.floor(rng() * D.TRAINING.length)];
       }
     }
+    const uc = st.clubs[st.userClub];
+    if (!uc.kredite) uc.kredite = [];
+    if (!uc.festanlagen) uc.festanlagen = [];
+    if (uc.budget > BUDGET_MAX) uc.budget = BUDGET_MAX;
     st.version = 5;
   }
 
@@ -1021,6 +1094,13 @@
   FM.SHOP_ARTIKEL = SHOP_ARTIKEL;
   FM.SHOP_MAX = SHOP_MAX;
   FM.shopEinnahmen = shopEinnahmen;
+  FM.BUDGET_MAX = BUDGET_MAX;
+  FM.BANK_KREDIT_ZINS = BANK_KREDIT_ZINS;
+  FM.BANK_KREDIT_WOCHEN = BANK_KREDIT_WOCHEN;
+  FM.BANK_ANLAGEN = BANK_ANLAGEN;
+  FM.kreditAufnehmen = kreditAufnehmen;
+  FM.festAnlegen = festAnlegen;
+  FM.bankUpdate = bankUpdate;
   FM.buyPlayer = buyPlayer;
   FM.sellPlayer = sellPlayer;
   FM.playMatchday = playMatchday;

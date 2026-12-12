@@ -128,6 +128,28 @@ if (fsTab) {
   console.log('Preisänderung ok:', doc.querySelector('[data-price]') ? 'ja' : 'nein');
 }
 
+const finTab = Array.from(doc.querySelectorAll('#nav button')).find(b => b.textContent === 'Finanzen');
+if (finTab) {
+  finTab.click();
+  let bankOk = false, anlageOk = false;
+  if (doc.getElementById('kreditgo')) {
+    const kontostand = Array.from(doc.querySelectorAll('.finbox')).find(b => b.textContent.includes('Vereinskonto'));
+    const geldVor = Number(kontostand.querySelector('.v').textContent.replace(/[^\d]/g, ''));
+    doc.getElementById('kreditbetrag').value = '5000000';
+    doc.getElementById('kreditgo').click();
+    bankOk = !!Array.from(doc.querySelectorAll('table tr')).find(r => r.textContent.includes('Restschuld'));
+    const kontostand2 = Array.from(doc.querySelectorAll('.finbox')).find(b => b.textContent.includes('Vereinskonto'));
+    const geldNach = Number(kontostand2.querySelector('.v').textContent.replace(/[^\d]/g, ''));
+    bankOk = bankOk && geldNach === geldVor + 5000000;
+    doc.getElementById('anlagebetrag').value = '1000000';
+    doc.getElementById('anlagelaufzeit').value = '8';
+    doc.getElementById('anlagego').click();
+    anlageOk = !!Array.from(doc.querySelectorAll('table tr')).find(r => r.textContent.includes('Auszahlung'));
+  }
+  console.log('Bank: Kredit ok:', bankOk ? 'ja' : 'NEIN', '| Festgeldanlage ok:', anlageOk ? 'ja' : 'NEIN');
+  if (!bankOk || !anlageOk) process.exit(1);
+}
+
 const live = doc.getElementById('playmd');
 if (live) {
   live.click();

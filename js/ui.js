@@ -706,7 +706,7 @@
       .filter(x => x.p)
       .sort((a, b) => (b.p.marktwert - a.p.marktwert));
     el.innerHTML = `<div class="panel"><h2>Transfermarkt</h2>
-      <p style="margin-bottom:10px">Transferbudget: <b style="color:var(--gold)">${eur(c.budget)}</b> · Wechselperiode: ganzjährig (Wintertransfer-Stopp ab Spieltag 30)</p>
+      <p style="margin-bottom:10px">Transferbudget: <b style="color:var(--gold)">${eur(c.budget)}</b> (max. 30 Mio. €) · Wechselperiode: ganzjährig (Wintertransfer-Stopp ab Spieltag 30)</p>
       <div class="tab-wrap"><table>
         <tr><th>Name</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Potenzial</th><th>Verein</th><th class="num">Ablöse</th><th class="num">Gehalt/Wo</th><th></th></tr>
         ${markt.map(({ e, p }) => {
@@ -805,17 +805,69 @@
     el.innerHTML = `<div class="panel"><h2>Finanzen</h2>
       <div class="finance-kpis">
         <div class="finbox"><div class="l">Vereinskonto</div><div class="v ${c.geld >= 0 ? 'ok' : 'bad'}" style="color:${c.geld >= 0 ? 'var(--gold)' : 'var(--danger)'}">${eur(c.geld)}</div><div class="s">nach letzter Woche ${lw.delta >= 0 ? '+' : ''}${eur(lw.delta)}</div></div>
-        <div class="finbox"><div class="l">Transferbudget</div><div class="v">${eur(c.budget)}</div><div class="s">separat vom Konto</div></div>
+        <div class="finbox"><div class="l">Transferbudget</div><div class="v">${eur(c.budget)}</div><div class="s">separat vom Konto · max. 30 Mio. €</div></div>
         <div class="finbox"><div class="l">TV-Einnahmen / Woche</div><div class="v">+${eur(Math.round(c.tvEinnahmen / 34))}</div><div class="s">Jahresrate: ${eur(c.tvEinnahmen)}</div></div>
         <div class="finbox"><div class="l">Zuschauer &amp; Merch / Woche</div><div class="v">+${eur(lw.merch)}</div><div class="s">Fans: ${c.fans}/100</div></div>
         <div class="finbox"><div class="l">Gehälter / Woche</div><div class="v">−${eur(lw.wages)}</div><div class="s">${G.squadMap[G.userClub].length} Spieler</div></div>
         <div class="finbox"><div class="l">Staff &amp; Betrieb / Woche</div><div class="v">−${eur(lw.staff)}</div><div class="s">≈ 22 % der Gehälter</div></div>
         <div class="finbox"><div class="l">Anlagen &amp; Büro / Woche</div><div class="v">−${eur(lw.infra)}</div><div class="s">Trainingsplatz, Stadionumfeld, Büro, Fan Shop</div></div>
       </div>
+      <h3>Bank</h3>
+      <div class="msg">Kontostand: <b style="color:${c.geld >= 0 ? 'var(--gold)' : 'var(--danger)'}">${eur(c.geld)}</b>${c._bank ? ` · letzte Woche: Kredittilgung −${eur(c._bank.zinslast)}, Anlageertrag +${eur(c._bank.anlageErg)}` : ''}</div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px">
+        <div class="tab-wrap" style="flex:1;min-width:360px">
+          <h4 style="margin:10px 0 4px">Kredit aufnehmen</h4>
+          <p style="color:var(--muted);font-size:13px">Zinssatz ${Math.round(FM.BANK_KREDIT_ZINS * 100)} % gesamt · Laufzeit ${FM.BANK_KREDIT_WOCHEN} Spieltage · wöchentliche Rate vom Vereinskonto · max. 3 Kredite gleichzeitig.</p>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+            <label>Betrag (€): <input id="kreditbetrag" type="number" value="5000000" step="1000000" min="1000000" max="50000000" style="width:170px"></label>
+            <button class="primary" id="kreditgo">Kredit aufnehmen</button>
+          </div>
+          <p id="kreditinfo" style="font-size:13px;margin-bottom:8px"></p>
+          ${c.kredite && c.kredite.length ? `<table><tr><th>Restschuld</th><th>Wochenrate</th><th>Restlaufzeit</th></tr>${c.kredite.map(k => `<tr><td>${eur(k.restSchuld)}</td><td>${eur(k.wochenRate)}</td><td>${k.restWochen} Wo.</td></tr>`).join('')}</table>` : '<p style="color:var(--muted);font-size:13px">Keine laufenden Kredite.</p>'}
+        </div>
+        <div class="tab-wrap" style="flex:1;min-width:360px">
+          <h4 style="margin:10px 0 4px">Geldanlage (fest)</h4>
+          <p style="color:var(--muted);font-size:13px">Festgeld für feste Laufzeiten — das Geld steht bis zur Fälligkeit nicht zur Verfügung, Zinsen gibt es bei Auszahlung.</p>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+            <label>Betrag (€): <input id="anlagebetrag" type="number" value="2000000" step="500000" min="100000" style="width:170px"></label>
+            <label>Laufzeit: <select id="anlagelaufzeit">${FM.BANK_ANLAGEN.map(a => `<option value="${a.wochen}">${a.wochen} Wochen · ${(a.zins * 100).toLocaleString('de-DE')} %</option>`).join('')}</select></label>
+            <button class="primary" id="anlagego">Anlegen</button>
+          </div>
+          <p id="anlageninfo" style="font-size:13px;margin-bottom:8px"></p>
+          ${c.festanlagen && c.festanlagen.length ? `<table><tr><th>Betrag</th><th>Zins</th><th>Auszahlung</th><th>Restlaufzeit</th></tr>${c.festanlagen.map(a => `<tr><td>${eur(a.betrag)}</td><td>${(a.zins * 100).toLocaleString('de-DE')} %</td><td>${eur(Math.round(a.betrag * (1 + a.zins)))}</td><td>${a.restWochen} Wo.</td></tr>`).join('')}</table>` : '<p style="color:var(--muted);font-size:13px">Keine laufenden Anlagen.</p>'}
+        </div>
+      </div>
       <h3>Wirtschaftstipps</h3>
       <div class="msg">Mehr Fans = mehr Merchandising. Erfolge steigern die Fan-Zahl, Niederlagen senken sie.</div>
       <div class="msg">Gehaltsstruktur im Blick behalten: Übersteigt der Wochenverlust das Konto, greift der Vorstand ein.</div>
     </div>`;
+    const kb = document.getElementById('kreditbetrag');
+    const kreditInfo = () => {
+      const b = Math.max(0, Number(kb.value) || 0);
+      const rate = Math.ceil(b * (1 + FM.BANK_KREDIT_ZINS) / FM.BANK_KREDIT_WOCHEN / 1000) * 1000;
+      document.getElementById('kreditinfo').textContent = b > 0 ? `Wochenrate: ${eur(rate)} · Gesamtrückzahlung: ${eur(rate * FM.BANK_KREDIT_WOCHEN)} · Zinslast: ${eur(rate * FM.BANK_KREDIT_WOCHEN - b)}` : 'Bitte gültigen Betrag eingeben.';
+    };
+    kb.oninput = kreditInfo;
+    kreditInfo();
+    document.getElementById('kreditgo').onclick = () => {
+      const r = FM.kreditAufnehmen(G, Number(kb.value));
+      if (!r.ok) { alert(r.msg); return; }
+      save(); render();
+    };
+    const ab = document.getElementById('anlagebetrag'), al = document.getElementById('anlagelaufzeit');
+    const anlagenInfo = () => {
+      const b = Math.max(0, Number(ab.value) || 0);
+      const a = FM.BANK_ANLAGEN.find(x => x.wochen === Number(al.value));
+      document.getElementById('anlageninfo').textContent = b > 0 ? `Auszahlung bei Fälligkeit: ${eur(Math.round(b * (1 + a.zins)))} · Zinsertrag: ${eur(Math.round(b * a.zins))}` : 'Bitte gültigen Betrag eingeben.';
+    };
+    ab.oninput = anlagenInfo;
+    al.onchange = anlagenInfo;
+    anlagenInfo();
+    document.getElementById('anlagego').onclick = () => {
+      const r = FM.festAnlegen(G, Number(ab.value), Number(al.value));
+      if (!r.ok) { alert(r.msg); return; }
+      save(); render();
+    };
   }
 
   /* ---------------- Saisonende ---------------- */
