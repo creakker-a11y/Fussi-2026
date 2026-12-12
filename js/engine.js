@@ -344,9 +344,9 @@
     return [r[0], r[1], r[2], r[3], 'Ausgleich'];
   }
 
-  // Erwartete Wirkung des effektiven Wochenplans auf die Mannschaft (Ø pro Spieler/Woche).
-  function trainingsEffekt(st) {
-    const plan = planForWeek(st, st.spieltag);
+  // Erwartete Wirkung eines Wochenplans auf die Mannschaft (Ø pro Spieler/Woche).
+  function effektVonPlan(st, plan) {
+    plan = plan.slice(0, 5);
     const c = st.clubs[st.userClub];
     const sq = st.squadMap[st.userClub];
     const fitBonus = 2 * (((c.infra || {}).trainingsplatz || 1) - 1);
@@ -355,14 +355,30 @@
     const fitAvg = sq.length ? sq.reduce((s, p) => s + p.fitness, 0) / sq.length : 50;
     const fitNeu = Math.min(100, fitAvg + fitness);
     const formAvg = sq.length ? sq.reduce((s, p) => s + p.form, 0) / sq.length : 50;
-    const form = Math.round(0.28 * (60 + (fitNeu - 70) * 0.5 - formAvg));
     const harte = plan.filter(d => !['Ausgleich', 'Ruhetag', 'Ausdauer'].includes(d)).length;
+    const hartBalance = harte <= 1 ? 3 : harte === 2 ? 2 : harte === 3 ? 0 : harte === 4 ? -2 : -4;
+    const form = clamp(Math.round(0.28 * (60 + (fitNeu - 70) * 0.5 - formAvg)) + hartBalance + (plan.includes('Ruhetag') ? 1 : 0), -10, 10);
     let moral = 0;
     if (plan.includes('Ruhetag')) moral += 1;
     if (fitNeu >= 82) moral += 2; else if (fitNeu >= 70) moral += 1; else moral -= 1;
     if (harte >= 5) moral -= 2; else if (harte >= 4) moral -= 1;
-    return { fitness, form, moral: clamp(moral, -3, 3), intensitaet: intensitaetVon(plan) };
+    const ATTR_VON = { Ausdauer: 'kondition', Zweikampf: 'zweikampf', Technik: 'technik', Passspiel: 'pass', Abschluss: 'abschluss', Sprint: 'tempo' };
+    const mult = 1 + 0.2 * (((c.infra || {}).trainingsplatz || 1) - 1);
+    const ageF = p => p.alter <= 23 ? 1 : p.alter <= 29 ? 0.55 : 0.25;
+    let entwicklung = 0;
+    for (const d of plan) {
+      const attr = ATTR_VON[d];
+      if (!attr) continue;
+      const gap = sq.length ? sq.reduce((s, p) => s + (99 - p.attrs[attr]) / 99 * ageF(p), 0) / sq.length : 0;
+      entwicklung += 0.035 * mult * gap;
+    }
+    entwicklung = Math.round(entwicklung * sq.length * 100) / 100;
+    return { fitness, form, moral: clamp(moral, -3, 3), entwicklung, intensitaet: intensitaetVon(plan) };
   }
+
+  function trainingsEffekt(st) { return effektVonPlan(st, planForWeek(st, st.spieltag)); }
+
+  function trainingsEffektPlan(st, plan) { return effektVonPlan(st, plan); }
 
   function newGame(clubId, difficulty, seed) {
     const rng = mulberry32(seed);
@@ -1122,6 +1138,7 @@
   FM.defaultTrainingswoche = defaultTrainingswoche;
   FM.autoTrainingsplan = autoTrainingsplan;
   FM.trainingsEffekt = trainingsEffekt;
+  FM.trainingsEffektPlan = trainingsEffektPlan;
   FM.intensitaetVon = intensitaetVon;
   FM.infraCost = infraCost;
   FM.infraEffects = infraEffects;

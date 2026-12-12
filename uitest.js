@@ -84,6 +84,10 @@ if (trTab) {
     const boxes = doc.querySelectorAll('.finbox').length;
     const firstSel = doc.querySelector('[data-week]');
     console.log('Auto-Trainingsplan ok:', boxes >= 4 && firstSel && firstSel.value !== 'Standard' ? 'ja' : 'NEIN', '| Effekt-Boxen:', boxes, '| Tag 1:', firstSel ? firstSel.value : '?');
+    const tv = doc.getElementById('trainingsvergleich');
+    const vergleichOk = !!tv && tv.textContent.includes('Automatisch') && tv.textContent.includes('Standard');
+    console.log('Effekt-Vergleich Auto/Standard ok:', vergleichOk ? 'ja' : 'NEIN');
+    if (!vergleichOk) process.exit(1);
     const tstd = doc.getElementById('trainingstandard');
     tstd.click();
     const firstTpl = doc.querySelector('[data-tpl]');

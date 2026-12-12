@@ -523,22 +523,28 @@
 
   function tabTaktik(el) {
     const effekt = FM.trainingsEffekt(G);
-    const delta = (v, einheit) => {
-      const farbe = v > 0 ? 'var(--accent)' : v < 0 ? 'var(--danger)' : 'var(--muted)';
-      return `<span style="color:${farbe}">${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v)}${einheit}</span>`;
-    };
+    const autoVorschau = FM.autoTrainingsplan(G);
+    const autoEffekt = FM.trainingsEffektPlan(G, autoVorschau);
+    const stdEffekt = FM.trainingsEffektPlan(G, FM.defaultTrainingswoche());
+    const entwFmt = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',');
+    const effektZeile = e => `Fitness ${e.fitness >= 0 ? '+' : '−'}${Math.abs(e.fitness)} · Form ${e.form >= 0 ? '+' : e.form < 0 ? '−' : '±'}${Math.abs(e.form)} · Stimmung ${e.moral >= 0 ? '+' : e.moral < 0 ? '−' : '±'}${Math.abs(e.moral)} · Entwicklung ${entwFmt(e.entwicklung)} · ${e.intensitaet}`;
     el.innerHTML = `<div class="panel"><h2>Trainingswoche</h2>
       <h3 style="margin-top:0">Wirkung auf die Mannschaft (erwartet, Ø pro Spieler und Woche)</h3>
       <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:stretch;margin-bottom:14px">
         <div class="finbox" style="flex:1;min-width:150px;text-align:center"><div class="l">Fitness</div><div class="v" style="font-size:34px;color:${effekt.fitness > 0 ? 'var(--accent)' : effekt.fitness < 0 ? 'var(--danger)' : 'var(--muted)'}">${effekt.fitness > 0 ? '+' : effekt.fitness < 0 ? '−' : '±'}${Math.abs(effekt.fitness)}</div><div class="s">Punkte / Woche</div></div>
         <div class="finbox" style="flex:1;min-width:150px;text-align:center"><div class="l">Form</div><div class="v" style="font-size:34px;color:${effekt.form > 0 ? 'var(--accent)' : effekt.form < 0 ? 'var(--danger)' : 'var(--muted)'}">${effekt.form > 0 ? '+' : effekt.form < 0 ? '−' : '±'}${Math.abs(effekt.form)}</div><div class="s">Punkte / Woche</div></div>
         <div class="finbox" style="flex:1;min-width:150px;text-align:center"><div class="l">Stimmung</div><div class="v" style="font-size:34px;color:${effekt.moral > 0 ? 'var(--accent)' : effekt.moral < 0 ? 'var(--danger)' : 'var(--muted)'}">${effekt.moral > 0 ? '+' : effekt.moral < 0 ? '−' : '±'}${Math.abs(effekt.moral)}</div><div class="s">Moral / Woche</div></div>
+        <div class="finbox" style="flex:1;min-width:150px;text-align:center"><div class="l">Entwicklung</div><div class="v" style="font-size:34px;color:var(--accent2)">${entwFmt(effekt.entwicklung)}</div><div class="s">Attributpunkte / Woche (Kader)</div></div>
         <div class="finbox" style="flex:1;min-width:150px;text-align:center"><div class="l">Intensität</div><div class="v" style="font-size:24px;padding-top:6px">${esc(effekt.intensitaet)}</div><div class="s">des aktuellen Plans</div></div>
       </div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
         <button class="primary" id="trainingauto">⚡ Automatisch: optimalen Trainingsplan wählen</button>
         <button id="trainingstandard">↺ Standard-Trainingsplan</button>
         <span style="color:var(--muted);font-size:13px">Automatisch setzt die beste Intensität und die stärksten Programme für deinen Kader. Standard stellt die Ausgangswoche wieder her und löscht alle individuellen Vorausplanungen — die Wirkung oben passt sich jeweils sofort an.</span>
+      </div>
+      <div class="msg" id="trainingsvergleich" style="font-size:13px;margin-bottom:12px">
+        <b>⚡ Automatisch</b> (${esc(autoVorschau.join(' · '))}): <b style="color:var(--accent)">${effektZeile(autoEffekt)}</b><br>
+        <b>↺ Standard</b> (${esc(FM.defaultTrainingswoche().join(' · '))}): <b style="color:var(--gold)">${effektZeile(stdEffekt)}</b>
       </div>
       <p style="margin-bottom:10px;color:var(--muted)">Samstag ist Spieltag, Sonntag Ruhetag. Die Tage Montag–Freitag legst du individuell fest — auch für kommende Wochen im Voraus. Junge Spieler entwickeln sich schneller; ein besserer Trainingsplatz verstärkt jede Einheit.</p>
         <h3>Standardwoche (gilt für alle Wochen ohne Sonderplan)</h3>
