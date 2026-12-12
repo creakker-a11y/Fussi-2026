@@ -341,6 +341,8 @@
       return `<select data-slot="${i}"><option value="">— leer —</option>${opts}</select>`;
     };
     const aktionBank = p => `<td>${attrBtn(p)} <select data-put="${p.id}"><option value="">→ Aufstellen als…</option>${A.slots.map((s, si) => `<option value="${si}">${esc(s.rolle)}</option>`).join('')}</select> <button class="danger" data-sell="${p.id}">Verkaufen</button></td>`;
+    const gesamt = Math.round(strength.tw * 0.2 + strength.ab * 0.3 + strength.mi * 0.25 + strength.st * 0.25);
+    const gesamtFarbe = gesamt >= 80 ? 'var(--accent)' : gesamt >= 65 ? 'var(--gold)' : 'var(--warn)';
     el.innerHTML = `<div class="panel"><h2>Aufstellung &amp; Kader (${sq.length} Spieler, Startelf ${inElf.size})</h2>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
         <label>Formation: <select id="formation">${Object.keys(FM.FORMATIONEN).map(f => `<option ${f === A.formation ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
@@ -348,7 +350,18 @@
         <label>Pressing: <select id="presse">${FM.PRESSE.map(t => `<option ${t === A.presse ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <button id="auto">Automatisch</button>
       </div>
-      <p style="margin-bottom:10px;color:var(--muted)">Teamstärke: TW ${Math.round(strength.tw)} · Abwehr ${Math.round(strength.ab)} · Mittelfeld ${Math.round(strength.mi)} · Sturm ${Math.round(strength.st)} — nach jedem Spieltag und jeder Pokalrunde landest du automatisch hier. Attribute pro Spieler über „▼ Attribute“.</p>
+      <div class="gesamtstaerke" style="display:flex;gap:26px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:14px 18px;background:var(--bg2);border-radius:10px">
+        <div><div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Gesamtstärke der Aufstellung</div>
+          <div style="font-size:46px;font-weight:800;line-height:1.1;color:${gesamtFarbe}">${gesamt}</div></div>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:16px">
+          <span>TW <b>${Math.round(strength.tw)}</b></span>
+          <span>Abwehr <b>${Math.round(strength.ab)}</b></span>
+          <span>Mittelfeld <b>${Math.round(strength.mi)}</b></span>
+          <span>Sturm <b>${Math.round(strength.st)}</b></span>
+          <span>Eingesetzt <b>${strength.n}</b></span>
+        </div>
+        <span style="color:var(--muted);font-size:13px">Aktualisiert sich sofort bei Formation, Tauschen und „Automatisch“. Attribute pro Spieler über „▼ Attribute“.</span>
+      </div>
       <div class="tab-wrap"><table>
         <tr><th>Rolle</th><th>Spieler</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
         ${A.slots.map((s, i) => {

@@ -27,6 +27,14 @@ const sellBtn = doc.querySelector('[data-sell]');
 if (sellBtn) { sellBtn.click(); const go = doc.getElementById('sellgo'); console.log('Verkaufsdialog:', !!go); if (go) go.click(); }
 const auto = doc.getElementById('auto'); if (auto) auto.click();
 console.log('Auto-Aufstellung ok');
+const gesamt1 = doc.querySelector('.gesamtstaerke div div:last-child') ? doc.querySelector('.gesamtstaerke div div:last-child').textContent : '?';
+const formSel = doc.getElementById('formation');
+if (formSel) {
+  formSel.value = Object.keys(w.FM.FORMATIONEN)[Object.keys(w.FM.FORMATIONEN).length - 1];
+  formSel.dispatchEvent(new w.Event('change'));
+}
+const gesamt2 = doc.querySelector('.gesamtstaerke div div:last-child') ? doc.querySelector('.gesamtstaerke div div:last-child').textContent : '?';
+console.log('Gesamtstärke sichtbar & formationsabhängig:', gesamt1, '->', gesamt2, gesamt1 !== '?' ? 'ok' : 'FEHLT');
 const putSel = doc.querySelector('[data-put]');
 if (putSel) {
   const pid = Number(putSel.dataset.put);
