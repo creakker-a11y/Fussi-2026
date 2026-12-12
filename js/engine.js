@@ -177,9 +177,13 @@
 
   function defaultTrainingswoche() { return ['Ausgleich', 'Technik', 'Zweikampf', 'Ausdauer', 'Sprint']; }
 
+  // Liefert den aufgelösten Wochenplan: individuell gesetzte Einheiten bleiben,
+  // alle „Standard"-Tage erben den Fokus aus der Standardwoche.
   function planForWeek(st, week) {
+    const tpl = st.trainingswoche || defaultTrainingswoche();
     const ov = (st.trainingsOverrides || {})[week];
-    return ov || st.trainingswoche || defaultTrainingswoche();
+    if (!ov) return tpl.slice(0, 5);
+    return ov.map((v, i) => (v && v !== 'Standard') ? v : (tpl[i] || 'Ausgleich'));
   }
 
   function newGame(clubId, difficulty, seed) {

@@ -37,6 +37,14 @@ st.trainingsOverrides[3] = ['Sprint', 'Sprint', 'Ruhetag', 'Technik', 'Abschluss
 assert(FM.planForWeek(st, 3)[0] === 'Sprint', 'Vorausplanung greift');
 assert(FM.planForWeek(st, 4).length === 5, 'Standardwoche greift');
 
+// „Standard"-Tage einer Sonderwoche erben den Wochenplan, individuelle Einheiten bleiben
+st.trainingswoche = ['Technik', 'Zweikampf', 'Passspiel', 'Sprint', 'Ausdauer'];
+st.trainingsOverrides[9] = ['Standard', 'Sprint', 'Standard', 'Ruhetag', 'Standard'];
+const p9 = FM.planForWeek(st, 9);
+assert(p9[0] === 'Technik' && p9[1] === 'Sprint' && p9[2] === 'Passspiel' && p9[3] === 'Ruhetag' && p9[4] === 'Ausdauer', 'Standard-Tage erben vom Wochenplan: ' + JSON.stringify(p9));
+assert(st.trainingsOverrides[9][0] === 'Standard', 'Rohwerte bleiben unverändert');
+assert(FM.planForWeek(st, 10)[0] === 'Technik', 'Wochen ohne Sonderplan nutzen Standardwoche');
+
 // Manuelle Test-Spieler
 FM.__rng = FM.mulberry32(999);
 

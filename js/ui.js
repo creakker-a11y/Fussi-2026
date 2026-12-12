@@ -393,6 +393,7 @@
           <label>Sa: <b>Spieltag</b></label><label>So: <b>Ruhetag</b></label>
         </div>
         <h3>Im Voraus planen (kommende Spieltage)</h3>
+        <p style="margin-bottom:8px;color:var(--muted)">„Standard" übernimmt automatisch den jeweiligen Tag aus der Standardwoche. Individuell gesetzte Einheiten bleiben erhalten und ändern keine anderen Tage.</p>
         <div class="tab-wrap"><table>
           <tr><th>Woche</th><th>Mo</th><th>Di</th><th>Mi</th><th>Do</th><th>Fr</th><th></th></tr>
           ${weekRows()}
@@ -441,16 +442,16 @@
   }
 
   function weekRows() {
-    const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr'];
     let out = '';
     const maxW = Math.min(G.spieltag + 8, FM.seasonLength(G) - 1);
     for (let w = G.spieltag; w <= maxW; w++) {
-      const plan = FM.planForWeek(G, w);
+      const raw = (G.trainingsOverrides && G.trainingsOverrides[w]) || null;
       out += `<tr><td><b>ST ${w + 1}</b>${w === G.spieltag ? ' <span class="badge b-auf">aktuell</span>' : ''}</td>`;
       for (let d = 0; d < 5; d++) {
-        out += `<td><select data-week="${w}" data-day="${d}">${['Standard', ...FM.TRAINING, 'Ruhetag'].map(o => `<option value="${o}" ${(plan[d] && plan[d] !== 'Standard' ? plan[d] : 'Standard') === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td>`;
+        const cur = raw && raw[d] && raw[d] !== 'Standard' ? raw[d] : 'Standard';
+        out += `<td><select data-week="${w}" data-day="${d}">${['Standard', ...FM.TRAINING, 'Ruhetag'].map(o => `<option value="${o}" ${cur === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td>`;
       }
-      out += `<td>${days.map(x => '').join('')}</td></tr>`;
+      out += `<td></td></tr>`;
     }
     return out;
   }
