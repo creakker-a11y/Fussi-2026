@@ -98,6 +98,8 @@ const attrBtn = doc.querySelector('[data-attr]');
 if (attrBtn) {
   attrBtn.click();
   console.log('Attribute aufklappen ok:', !!doc.querySelector('.attrrow'));
+  console.log('Fußabdruck ok:', !!doc.querySelector('.attrrow .fuss'));
+  console.log('Nebenrollen mit Stärke ok:', /Nebenrollen/.test(doc.querySelector('.attrrow').textContent) && /\d{2}/.test(doc.querySelector('.attrrow').textContent.split('Nebenrollen')[1] || ''));
   attrBtn.click();
   console.log('Attribute zuklappen ok:', !doc.querySelector('.attrrow'));
 }

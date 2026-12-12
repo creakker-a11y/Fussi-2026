@@ -94,6 +94,12 @@
     '5-3-2':   { tw: 1, ab: 5, mi: 3, st: 2, abRollen: ['LV','IV','IV','IV','RV'], miRollen: ['ZM','ZM','ZM'], stRollen: ['MS','MS'] },
     '4-1-4-1': { tw: 1, ab: 4, mi: 4, st: 2, abRollen: ['LV','IV','IV','RV'], miRollen: ['DM','LM','ZM','RM'], stRollen: ['OM','MS'] }
   };
+  const ROLLEN = {
+    TW: 'Torwart', LV: 'Linksverteidiger', IV: 'Innenverteidiger', RV: 'Rechtsverteidiger',
+    LM: 'Linkes Mittelfeld', ZM: 'Zentrales Mittelfeld', RM: 'Rechtes Mittelfeld',
+    DM: 'Defensives Mittelfeld', OM: 'Offensives Mittelfeld',
+    LA: 'Linksaußen', RA: 'Rechtsaußen', MS: 'Mittelstürmer'
+  };
   const TAKTIK = ['Offensiv','Ausgewogen','Defensiv','Konterspiel'];
   const PRESSE = ['Ruhig','Mittig','Hoch'];
   const TRAINING = ['Ausgleich','Ausdauer','Zweikampf','Technik','Passspiel','Abschluss','Sprint'];
@@ -105,6 +111,7 @@
   FM.NATIONEN = NATIONEN;
   FM.ATTR = ATTR;
   FM.FORMATIONEN = FORMATIONEN;
+  FM.ROLLEN = ROLLEN;
   FM.TAKTIK = TAKTIK;
   FM.PRESSE = PRESSE;
   FM.TRAINING = TRAINING;

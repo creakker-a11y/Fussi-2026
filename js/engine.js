@@ -47,6 +47,32 @@
 
   function gehaltVon(wert) { return Math.max(800, Math.round(wert / 130 / 50) * 50); }
 
+  /* ---------------- Fußigkeit & Nebenrollen ---------------- */
+  const LINKSROLLEN = ['LV', 'LM', 'LA'];
+  const RECHTSROLLEN = ['RV', 'RM', 'RA'];
+
+  function fussAuswahl(rng) {
+    const x = rng();
+    return x < 0.62 ? 'rechts' : x < 0.9 ? 'links' : 'beid';
+  }
+
+  function genNeben(rng, pos, o, fuss) {
+    if (pos === 'TW') return [];
+    const pools = { AB: ['IV', 'LV', 'RV', 'DM'], MI: ['ZM', 'DM', 'OM', 'LM', 'RM', 'LA', 'RA'], ST: ['MS', 'LA', 'RA', 'OM'] };
+    const pool = pools[pos].slice();
+    const x = rng();
+    const n = x < 0.15 ? 0 : x < 0.65 ? 1 : 2;
+    const out = [];
+    for (let i = 0; i < n && pool.length; i++) {
+      const idx = Math.floor(rng() * pool.length);
+      const rolle = pool.splice(idx, 1)[0];
+      let s = o - rint(rng, 3, 10);
+      if (fuss === 'beid' || (fuss === 'links' && LINKSROLLEN.includes(rolle)) || (fuss === 'rechts' && RECHTSROLLEN.includes(rolle))) s += 3;
+      out.push({ rolle, staerke: clamp(Math.round(s), 30, 99) });
+    }
+    return out;
+  }
+
   /* ---------------- Spielergenerierung ---------------- */
   let playerSeq = 1;
   function genPlayer(rng, targetOvr, pos, minAge, maxAge) {
@@ -76,6 +102,8 @@
       talent: clamp(Math.round(t + gauss(rng, 6, 6)), t, 99),
       transferliste: false
     };
+    p.fuss = fussAuswahl(rng);
+    p.neben = genNeben(rng, pos, ovr(p), p.fuss);
     p.marktwert = marktwert(p);
     p.gehalt = gehaltVon(p.marktwert);
     return p;
@@ -1071,6 +1099,14 @@
     if (!uc.kredite) uc.kredite = [];
     if (!uc.festanlagen) uc.festanlagen = [];
     if (uc.budget > BUDGET_MAX) uc.budget = BUDGET_MAX;
+    const fussMig = p => {
+      if (p.fuss && Array.isArray(p.neben)) return;
+      const r = mulberry32((st.seed ^ (p.id * 2654435761)) >>> 0);
+      p.fuss = p.fuss || fussAuswahl(r);
+      p.neben = Array.isArray(p.neben) ? p.neben : genNeben(r, p.pos, ovr(p), p.fuss);
+    };
+    for (const id of Object.keys(st.squadMap || {})) st.squadMap[id].forEach(fussMig);
+    (st.freie || []).forEach(fussMig);
     st.version = 5;
   }
 

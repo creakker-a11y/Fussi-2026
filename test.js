@@ -146,12 +146,27 @@ assert(st2.spieltag === st.spieltag, 'Save: Spieltag');
 const alt = JSON.parse(json);
 delete alt.infraHack; alt.clubs.forEach(c => delete c.infra);
 delete alt.trainingswoche; delete alt.trainingsOverrides; delete alt.trainingAI;
+Object.keys(alt.squadMap).forEach(id => alt.squadMap[id].forEach(p => { delete p.fuss; delete p.neben; }));
+alt.freie.forEach(p => { delete p.fuss; delete p.neben; });
 const st3 = FM.loadGame(JSON.stringify(alt));
 assert(st3.clubs.every(c => c.infra && c.infra.trainingsplatz >= 1), 'Migration: Infrastruktur');
 assert(st3.trainingswoche.length === 5 && Object.keys(st3.trainingAI).length > 0, 'Migration: Trainingsplan');
 assert(Array.isArray(st3.shop) && st3.shop.length > 0, 'Migration: Fan-Shop-Sortiment');
 assert(Array.isArray(st3.clubs[st3.userClub].kredite) && Array.isArray(st3.clubs[st3.userClub].festanlagen), 'Migration: Bank (Kredite, Festanlagen)');
 assert(st3.clubs[st3.userClub].budget <= FM.BUDGET_MAX, 'Migration: Budget-Deckel');
+
+// Fußigkeit & Nebenrollen
+const probe = st.squadMap[st.userClub].find(p => p.pos !== 'TW');
+assert(probe.fuss && ['rechts', 'links', 'beid'].includes(probe.fuss), 'Fußigkeit gesetzt (' + probe.fuss + ')');
+assert(Array.isArray(probe.neben), 'Nebenrollen-Array vorhanden');
+probe.neben.forEach(n => {
+  assert(!!FM.ROLLEN[n.rolle], 'Nebenrolle bekannt: ' + n.rolle + ' = ' + FM.ROLLEN[n.rolle]);
+  assert(typeof n.staerke === 'number' && n.staerke >= 30 && n.staerke <= 99, 'Nebenrollen-Stärke im Rahmen: ' + n.rolle + ' ' + n.staerke);
+  assert(n.staerke <= FM.ovr(probe) + 3, 'Nebenrolle nicht stärker als Hauptposition: ' + n.rolle + ' ' + n.staerke + ' vs ' + FM.ovr(probe));
+});
+const twProbe = st.squadMap[st.userClub].find(p => p.pos === 'TW');
+assert(Array.isArray(twProbe.neben) && twProbe.neben.length === 0, 'Torwart ohne Nebenrollen');
+assert(st3.squadMap[st3.userClub].every(p => p.fuss && Array.isArray(p.neben)), 'Migration: Fuß & Nebenrollen ergänzt');
 
 // Anlagen-Ausbau
 const c0 = st.clubs[st.userClub];
