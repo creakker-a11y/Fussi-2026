@@ -175,5 +175,8 @@ tr.dragover td { background: var(--panel2); }
 .pcard-attrs .attrdetail { margin: 0; padding: 2px 7px; font-size: 11px; }
 .fitbar { position: relative; height: 15px; margin-top: 6px; background: var(--bg2); border-radius: 8px; overflow: hidden; }
 .fitbar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; }
-.fitbar span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--txt); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.fitbar-fill.hoch { background: linear-gradient(180deg, #46ff96 0%, #00c853 100%); box-shadow: 0 0 6px rgba(0, 200, 83, .55); }
+.fitbar-fill.mittel { background: linear-gradient(180deg, #ffc94d 0%, #ff8f00 100%); box-shadow: 0 0 6px rgba(255, 143, 0, .55); }
+.fitbar-fill.tief { background: linear-gradient(180deg, #ff7a7a 0%, #e53935 100%); box-shadow: 0 0 6px rgba(229, 57, 53, .55); }
+.fitbar span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .75); }
 footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px; }
