@@ -515,8 +515,24 @@
   }
 
   function tabTaktik(el) {
+    const effekt = FM.trainingsEffekt(G);
+    const delta = (v, einheit) => {
+      const farbe = v > 0 ? 'var(--accent)' : v < 0 ? 'var(--danger)' : 'var(--muted)';
+      return `<span style="color:${farbe}">${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v)}${einheit}</span>`;
+    };
     el.innerHTML = `<div class="panel"><h2>Trainingswoche</h2>
-        <p style="margin-bottom:10px;color:var(--muted)">Samstag ist Spieltag, Sonntag Ruhetag. Die Tage Montag–Freitag legst du individuell fest — auch für kommende Wochen im Voraus. Junge Spieler entwickeln sich schneller; ein besserer Trainingsplatz verstärkt jede Einheit.</p>
+      <h3 style="margin-top:0">Wirkung auf die Mannschaft (erwartet, Ø pro Spieler und Woche)</h3>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:stretch;margin-bottom:14px">
+        <div class="finbox" style="flex:1;min-width:150px;text-align:center"><div class="l">Fitness</div><div class="v" style="font-size:34px;color:${effekt.fitness > 0 ? 'var(--accent)' : effekt.fitness < 0 ? 'var(--danger)' : 'var(--muted)'}">${effekt.fitness > 0 ? '+' : effekt.fitness < 0 ? '−' : '±'}${Math.abs(effekt.fitness)}</div><div class="s">Punkte / Woche</div></div>
+        <div class="finbox" style="flex:1;min-width:150px;text-align:center"><div class="l">Form</div><div class="v" style="font-size:34px;color:${effekt.form > 0 ? 'var(--accent)' : effekt.form < 0 ? 'var(--danger)' : 'var(--muted)'}">${effekt.form > 0 ? '+' : effekt.form < 0 ? '−' : '±'}${Math.abs(effekt.form)}</div><div class="s">Punkte / Woche</div></div>
+        <div class="finbox" style="flex:1;min-width:150px;text-align:center"><div class="l">Stimmung</div><div class="v" style="font-size:34px;color:${effekt.moral > 0 ? 'var(--accent)' : effekt.moral < 0 ? 'var(--danger)' : 'var(--muted)'}">${effekt.moral > 0 ? '+' : effekt.moral < 0 ? '−' : '±'}${Math.abs(effekt.moral)}</div><div class="s">Moral / Woche</div></div>
+        <div class="finbox" style="flex:1;min-width:150px;text-align:center"><div class="l">Intensität</div><div class="v" style="font-size:24px;padding-top:6px">${esc(effekt.intensitaet)}</div><div class="s">des aktuellen Plans</div></div>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <button class="primary" id="trainingauto">⚡ Automatisch: optimalen Trainingsplan wählen</button>
+        <span style="color:var(--muted);font-size:13px">Setzt die beste Trainingsintensität und die stärksten Programme für deinen Kader — angezeigt in der Vorausplanung unten.</span>
+      </div>
+      <p style="margin-bottom:10px;color:var(--muted)">Samstag ist Spieltag, Sonntag Ruhetag. Die Tage Montag–Freitag legst du individuell fest — auch für kommende Wochen im Voraus. Junge Spieler entwickeln sich schneller; ein besserer Trainingsplatz verstärkt jede Einheit.</p>
         <h3>Standardwoche (gilt für alle Wochen ohne Sonderplan)</h3>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
           ${['Mo', 'Di', 'Mi', 'Do', 'Fr'].map((d, i) => `<label>${d}: <select data-tpl="${i}">${trainOpts((G.trainingswoche || [])[i])}</select></label>`).join('')}
@@ -531,6 +547,15 @@
         <h3>Effektiver Plan dieser Woche</h3>
         <p>${FM.planForWeek(G, G.spieltag).map((d, i) => `<span class="badge ${d === 'Ruhetag' ? 'b-verl' : 'b-elo'}">${['Mo','Di','Mi','Do','Fr'][i]}: ${esc(d)}</span>`).join(' ')} <span class="badge">Sa: Spiel</span> <span class="badge">So: Ruhe</span></p>
       </div>`;
+    document.getElementById('trainingauto').onclick = () => {
+      const plan = FM.autoTrainingsplan(G);
+      G.trainingswoche = plan.slice();
+      G.trainingsOverrides = G.trainingsOverrides || {};
+      const maxW = Math.min(G.spieltag + 8, FM.seasonLength(G) - 1);
+      for (let w = G.spieltag; w <= maxW; w++) G.trainingsOverrides[w] = plan.slice();
+      FM.msg(G, 'Automatischer Trainingsplan übernommen: ' + plan.join(' · ') + ' (Intensität: ' + FM.intensitaetVon(plan) + ').', 'info');
+      save(); render();
+    };
     el.querySelectorAll('[data-tpl]').forEach(sel => sel.onchange = () => {
       G.trainingswoche = G.trainingswoche || [];
       G.trainingswoche[Number(sel.dataset.tpl)] = sel.value;

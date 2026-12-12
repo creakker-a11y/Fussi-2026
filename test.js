@@ -45,6 +45,16 @@ assert(p9[0] === 'Technik' && p9[1] === 'Sprint' && p9[2] === 'Passspiel' && p9[
 assert(st.trainingsOverrides[9][0] === 'Standard', 'Rohwerte bleiben unverändert');
 assert(FM.planForWeek(st, 10)[0] === 'Technik', 'Wochen ohne Sonderplan nutzen Standardwoche');
 
+// Automatischer Trainingsplan + Effektübersicht
+const autoPlan = FM.autoTrainingsplan(st);
+assert(Array.isArray(autoPlan) && autoPlan.length === 5, 'Auto-Trainingsplan hat 5 Tage');
+assert(autoPlan.every(d => FM.TRAINING.includes(d) || d === 'Ruhetag'), 'Auto-Plan nutzt gültige Einheiten: ' + autoPlan.join(','));
+st.trainingswoche = autoPlan.slice();
+const effekt = FM.trainingsEffekt(st);
+assert(typeof effekt.fitness === 'number' && typeof effekt.form === 'number' && typeof effekt.moral === 'number', 'Trainings-Effekt liefert Zahlen');
+assert(['Schonend', 'Ausgewogen', 'Intensiv'].includes(effekt.intensitaet), 'Intensität klassifiziert: ' + effekt.intensitaet);
+assert(Math.abs(effekt.moral) <= 3, 'Moral-Effekt begrenzt');
+
 // Manuelle Test-Spieler
 FM.__rng = FM.mulberry32(999);
 

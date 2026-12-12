@@ -221,6 +221,53 @@
     return ov.map((v, i) => (v && v !== 'Standard') ? v : (tpl[i] || 'Ausgleich'));
   }
 
+  function intensitaetVon(plan) {
+    const harte = plan.filter(d => !['Ausgleich', 'Ruhetag', 'Ausdauer'].includes(d)).length;
+    return harte >= 4 ? 'Intensiv' : harte >= 3 ? 'Ausgewogen' : 'Schonend';
+  }
+
+  // Wählt den passenden Trainingsplan: Fokus auf den Einheiten mit dem höchsten
+  // Entwicklungswert (junge Spieler + schwache Attribute), Intensität nach Fitness.
+  function autoTrainingsplan(st) {
+    const sq = st.squadMap[st.userClub].filter(p => p.verletzt <= 0);
+    const fitAvg = sq.length ? sq.reduce((s, p) => s + p.fitness, 0) / sq.length : 100;
+    const ATTR_VON = { Ausdauer: 'kondition', Zweikampf: 'zweikampf', Technik: 'technik', Passspiel: 'pass', Abschluss: 'abschluss', Sprint: 'tempo' };
+    const wert = [];
+    for (const f of D.TRAINING) {
+      const attr = ATTR_VON[f];
+      if (!attr) continue;
+      wert.push({ f, w: sq.reduce((s, p) => {
+        const ageF = p.alter <= 23 ? 1 : p.alter <= 29 ? 0.55 : 0.25;
+        return s + (99 - p.attrs[attr]) / 99 * ageF;
+      }, 0) });
+    }
+    wert.sort((a, b) => b.w - a.w);
+    const r = wert.map(x => x.f);
+    if (fitAvg < 60) return [r[0], 'Ausgleich', r[1], 'Ausgleich', 'Ruhetag'];
+    if (fitAvg < 78) return [r[0], r[1], 'Ausgleich', r[2], 'Ausgleich'];
+    return [r[0], r[1], r[2], r[3], 'Ausgleich'];
+  }
+
+  // Erwartete Wirkung des effektiven Wochenplans auf die Mannschaft (Ø pro Spieler/Woche).
+  function trainingsEffekt(st) {
+    const plan = planForWeek(st, st.spieltag);
+    const c = st.clubs[st.userClub];
+    const sq = st.squadMap[st.userClub];
+    const fitBonus = 2 * (((c.infra || {}).trainingsplatz || 1) - 1);
+    const trainGain = plan.reduce((s, d) => s + (d === 'Ausdauer' ? 4 : d === 'Ausgleich' ? 2 : d === 'Ruhetag' ? 6 : 0), 0);
+    const fitness = Math.round(trainGain + 24 + fitBonus + 4 - 20);
+    const fitAvg = sq.length ? sq.reduce((s, p) => s + p.fitness, 0) / sq.length : 50;
+    const fitNeu = Math.min(100, fitAvg + fitness);
+    const formAvg = sq.length ? sq.reduce((s, p) => s + p.form, 0) / sq.length : 50;
+    const form = Math.round(0.28 * (60 + (fitNeu - 70) * 0.5 - formAvg));
+    const harte = plan.filter(d => !['Ausgleich', 'Ruhetag', 'Ausdauer'].includes(d)).length;
+    let moral = 0;
+    if (plan.includes('Ruhetag')) moral += 1;
+    if (fitNeu >= 82) moral += 2; else if (fitNeu >= 70) moral += 1; else moral -= 1;
+    if (harte >= 5) moral -= 2; else if (harte >= 4) moral -= 1;
+    return { fitness, form, moral: clamp(moral, -3, 3), intensitaet: intensitaetVon(plan) };
+  }
+
   function newGame(clubId, difficulty, seed) {
     const rng = mulberry32(seed);
     const clubs = [];
@@ -963,6 +1010,9 @@
   FM.marktwert = marktwert;
   FM.refreshTransfermarkt = refreshTransfermarkt;
   FM.planForWeek = planForWeek;
+  FM.autoTrainingsplan = autoTrainingsplan;
+  FM.trainingsEffekt = trainingsEffekt;
+  FM.intensitaetVon = intensitaetVon;
   FM.infraCost = infraCost;
   FM.infraEffects = infraEffects;
   FM.INFRA_KATEGORIEN = INFRA_KATEGORIEN;

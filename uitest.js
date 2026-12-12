@@ -75,6 +75,18 @@ if (dndBank.length && dndCardList.length) {
   const twKarte = doc.querySelectorAll('.pitch-card[data-pcard] .n')[doc.querySelectorAll('.pitch-card[data-pcard]').length - 1].textContent;
   console.log('Drag Startelf -> Bank-Tausch ok:', twKarte.endsWith(nachZiel), '(TW-Karte: ' + starterKurz + ' <-> ' + zielName + ')');
 }
+const trTab = Array.from(doc.querySelectorAll('#nav button')).find(b => b.textContent === 'Training');
+if (trTab) {
+  trTab.click();
+  const tauto = doc.getElementById('trainingauto');
+  if (tauto) {
+    tauto.click();
+    const boxes = doc.querySelectorAll('.finbox').length;
+    const firstSel = doc.querySelector('[data-week]');
+    console.log('Auto-Trainingsplan ok:', boxes >= 4 && firstSel && firstSel.value !== 'Standard' ? 'ja' : 'NEIN', '| Effekt-Boxen:', boxes, '| Tag 1:', firstSel ? firstSel.value : '?');
+  }
+  Array.from(doc.querySelectorAll('#nav button'))[1].click();
+}
 const attrBtn = doc.querySelector('[data-attr]');
 if (attrBtn) {
   attrBtn.click();
