@@ -43,8 +43,8 @@ if (putSel) {
   const pid = Number(putSel.dataset.put);
   putSel.value = '0';
   putSel.onchange();
-  const s0 = doc.querySelector('[data-slot="0"]');
-  console.log('Aus Bank aufstellen ok:', s0 && s0.value === String(pid));
+  const inPitch = doc.querySelector('.pitch-card[data-pcard="' + pid + '"]');
+  console.log('Aus Bank aufstellen ok:', !!inPitch);
 }
 const attrBtn = doc.querySelector('[data-attr]');
 if (attrBtn) {
