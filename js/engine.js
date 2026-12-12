@@ -1010,6 +1010,7 @@
   FM.marktwert = marktwert;
   FM.refreshTransfermarkt = refreshTransfermarkt;
   FM.planForWeek = planForWeek;
+  FM.defaultTrainingswoche = defaultTrainingswoche;
   FM.autoTrainingsplan = autoTrainingsplan;
   FM.trainingsEffekt = trainingsEffekt;
   FM.intensitaetVon = intensitaetVon;

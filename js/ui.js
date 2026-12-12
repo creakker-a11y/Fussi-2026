@@ -530,7 +530,8 @@
       </div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
         <button class="primary" id="trainingauto">⚡ Automatisch: optimalen Trainingsplan wählen</button>
-        <span style="color:var(--muted);font-size:13px">Setzt die beste Trainingsintensität und die stärksten Programme für deinen Kader — angezeigt in der Vorausplanung unten.</span>
+        <button id="trainingstandard">↺ Standard-Trainingsplan</button>
+        <span style="color:var(--muted);font-size:13px">Automatisch setzt die beste Intensität und die stärksten Programme für deinen Kader. Standard stellt die Ausgangswoche wieder her und löscht alle individuellen Vorausplanungen — die Wirkung oben passt sich jeweils sofort an.</span>
       </div>
       <p style="margin-bottom:10px;color:var(--muted)">Samstag ist Spieltag, Sonntag Ruhetag. Die Tage Montag–Freitag legst du individuell fest — auch für kommende Wochen im Voraus. Junge Spieler entwickeln sich schneller; ein besserer Trainingsplatz verstärkt jede Einheit.</p>
         <h3>Standardwoche (gilt für alle Wochen ohne Sonderplan)</h3>
@@ -554,6 +555,12 @@
       const maxW = Math.min(G.spieltag + 4, FM.seasonLength(G) - 1);
       for (let w = G.spieltag; w <= maxW; w++) G.trainingsOverrides[w] = plan.slice();
       FM.msg(G, 'Automatischer Trainingsplan übernommen: ' + plan.join(' · ') + ' (Intensität: ' + FM.intensitaetVon(plan) + ').', 'info');
+      save(); render();
+    };
+    document.getElementById('trainingstandard').onclick = () => {
+      G.trainingswoche = FM.defaultTrainingswoche().slice();
+      G.trainingsOverrides = {};
+      FM.msg(G, 'Standard-Trainingsplan übernommen: ' + G.trainingswoche.join(' · ') + '. Alle individuellen Vorausplanungen wurden zurückgesetzt.', 'info');
       save(); render();
     };
     el.querySelectorAll('[data-tpl]').forEach(sel => sel.onchange = () => {

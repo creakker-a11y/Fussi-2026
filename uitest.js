@@ -84,6 +84,13 @@ if (trTab) {
     const boxes = doc.querySelectorAll('.finbox').length;
     const firstSel = doc.querySelector('[data-week]');
     console.log('Auto-Trainingsplan ok:', boxes >= 4 && firstSel && firstSel.value !== 'Standard' ? 'ja' : 'NEIN', '| Effekt-Boxen:', boxes, '| Tag 1:', firstSel ? firstSel.value : '?');
+    const tstd = doc.getElementById('trainingstandard');
+    tstd.click();
+    const firstTpl = doc.querySelector('[data-tpl]');
+    const firstWeek = doc.querySelector('[data-week]');
+    const stdOk = firstTpl && firstTpl.value === 'Ausgleich' && firstWeek && firstWeek.value === 'Standard' && doc.querySelectorAll('.finbox').length >= 4;
+    console.log('Standard-Trainingsplan ok:', stdOk ? 'ja' : 'NEIN', '| Standardwoche Tag 1:', firstTpl ? firstTpl.value : '?', '| Vorausplanung Tag 1:', firstWeek ? firstWeek.value : '?');
+    if (!stdOk) process.exit(1);
   }
   Array.from(doc.querySelectorAll('#nav button'))[1].click();
 }
