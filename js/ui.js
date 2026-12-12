@@ -360,8 +360,8 @@
         <span class="attrdetail"><b>Tempo</b>${a.tempo}</span><span class="attrdetail"><b>Abschluss</b>${a.abschluss}</span><span class="attrdetail"><b>Passspiel</b>${a.pass}</span><span class="attrdetail"><b>Zweikampf</b>${a.zweikampf}</span><span class="attrdetail"><b>Technik</b>${a.technik}</span><span class="attrdetail"><b>Kondition</b>${a.kondition}</span>
       </td></tr>`;
     };
-    const attrBtn = p => `<button data-attr="${p.id}" title="Attribute ein-/ausblenden">${attrOffen.has(p.id) ? '▲ Attribute' : '▼ Attribute'}</button>`;
-    const aktionBank = p => `<td>${attrBtn(p)} <select data-put="${p.id}"><option value="">→ Aufstellen als…</option>${A.slots.map((s, si) => `<option value="${si}">${esc(s.rolle)}</option>`).join('')}</select> <button class="danger" data-sell="${p.id}">Verkaufen</button></td>`;
+    const attrBtn = p => `<button data-attr="${p.id}" title="Attribute ein-/ausblenden">${attrOffen.has(p.id) ? '▲' : '▼'}</button>`;
+    const aktionBank = p => `<td>${attrBtn(p)} <button class="danger" data-sell="${p.id}">Verkaufen</button></td>`;
     el.innerHTML = `<div class="panel"><h2>Aufstellung &amp; Kader (${sq.length} Spieler, Startelf ${inElf.size})</h2>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
         <label>Formation: <select id="formation">${Object.keys(FM.FORMATIONEN).map(f => `<option ${f === A.formation ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
@@ -478,11 +478,6 @@
       G.aufstellung = FM.autoLineup(G, G.userClub, A.formation);
       render();
     };
-    el.querySelectorAll('[data-put]').forEach(sel => sel.onchange = () => {
-      if (sel.value === '') return;
-      A.slots[Number(sel.value)].pid = Number(sel.dataset.put);
-      save(); render();
-    });
   }
 
   function formBar(f) {

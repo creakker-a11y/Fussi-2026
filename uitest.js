@@ -70,14 +70,6 @@ if (dndBank.length && dndCardList.length) {
   const twKarte = doc.querySelectorAll('.pitch-card[data-pcard] .n')[doc.querySelectorAll('.pitch-card[data-pcard]').length - 1].textContent;
   console.log('Drag Startelf -> Bank-Tausch ok:', twKarte.endsWith(nachZiel), '(TW-Karte: ' + starterKurz + ' <-> ' + zielName + ')');
 }
-const putSel = doc.querySelector('[data-put]');
-if (putSel) {
-  const pid = Number(putSel.dataset.put);
-  putSel.value = '0';
-  putSel.onchange();
-  const inPitch = doc.querySelector('.pitch-card[data-pcard="' + pid + '"]');
-  console.log('Aus Bank aufstellen ok:', !!inPitch);
-}
 const attrBtn = doc.querySelector('[data-attr]');
 if (attrBtn) {
   attrBtn.click();
