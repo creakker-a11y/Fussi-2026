@@ -335,7 +335,7 @@
         ? `<div class="pcard-attrs">${Object.keys(ATTR_NAMEN).map(k => `<span class="attrdetail"><b>${ATTR_NAMEN[k]}</b>${p.attrs[k]}</span>`).join('')}</div>`
         : '';
       const status = ausfall ? (p.verletzt > 0 ? ' 🚑' + p.verletzt : ' 🚫' + p.gesperrt) : '';
-      return `<div class="pitch-card ${ausfall ? 'ausfall' : ''}" data-pcard="${p.id}" title="Klicken: Attribute ein-/ausblenden">
+      return `<div class="pitch-card ${ausfall ? 'ausfall' : ''}" data-pcard="${p.id}" data-slot="${i}" draggable="true" title="Ziehen: Spieler tauschen · Klicken: Attribute">
         <button class="pcard-out" data-out="${i}" title="Aus der Startelf nehmen">×</button>
         <div class="r">${esc(s.rolle)}</div>
         <div class="n">${esc(kurzname(p.name))}</div>
@@ -388,7 +388,7 @@
       <h3 style="margin-top:14px">Weiterer Kader (${bank.length} Spieler)</h3>
       <div class="tab-wrap"><table>
         <tr><th>Spieler</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Form</th><th class="num">Fitness</th><th>Status</th><th class="num">Marktwert</th><th class="num">Gehalt/Wo</th><th class="num">Vertrag</th><th></th></tr>
-        ${bank.map(p => `<tr><td><b>${esc(p.name)}</b> <span style="color:var(--muted)">${esc(p.nation)}</span></td>${zellen(p)}${aktionBank(p)}</tr>${attrZeile(p)}`).join('')}
+        ${bank.map(p => `<tr draggable="true" data-dragpid="${p.id}" title="Ziehen: Spieler auf eine Position im Spielfeld ziehen"><td><b>${esc(p.name)}</b> <span style="color:var(--muted)">${esc(p.nation)}</span></td>${zellen(p)}${aktionBank(p)}</tr>${attrZeile(p)}`).join('')}
       </table></div></div>`;
     el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sellDialog(Number(b.dataset.sell)));
     el.querySelectorAll('[data-attr]').forEach(b => b.onclick = () => {
@@ -406,6 +406,43 @@
       A.slots[Number(b.dataset.out)].pid = null;
       save(); render();
     });
+    const dragInfo = ev => { try { return JSON.parse(ev.dataTransfer.getData('text/plain')); } catch (err) { return null; } };
+    el.querySelectorAll('[data-slot]').forEach(card => {
+      card.addEventListener('dragstart', ev => {
+        ev.dataTransfer.setData('text/plain', JSON.stringify({ type: 'start', pid: Number(card.dataset.pcard), slot: Number(card.dataset.slot) }));
+        ev.dataTransfer.effectAllowed = 'move';
+      });
+      card.addEventListener('dragover', ev => { ev.preventDefault(); card.classList.add('dragover'); });
+      card.addEventListener('dragleave', () => card.classList.remove('dragover'));
+      card.addEventListener('drop', ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        card.classList.remove('dragover');
+        const d = dragInfo(ev);
+        if (!d || d.pid == null) return;
+        const i = Number(card.dataset.slot);
+        const bisher = A.slots[i].pid;
+        A.slots[i].pid = d.pid;
+        if (d.type === 'start') A.slots[d.slot].pid = bisher != null ? bisher : null;
+        save(); render();
+      });
+    });
+    el.querySelectorAll('[data-dragpid]').forEach(tr => tr.addEventListener('dragstart', ev => {
+      ev.dataTransfer.setData('text/plain', JSON.stringify({ type: 'bank', pid: Number(tr.dataset.dragpid) }));
+      ev.dataTransfer.effectAllowed = 'move';
+    }));
+    const bankZone = el.querySelector('.tab-wrap');
+    if (bankZone) {
+      bankZone.addEventListener('dragover', ev => { ev.preventDefault(); bankZone.classList.add('dragover'); });
+      bankZone.addEventListener('dragleave', () => bankZone.classList.remove('dragover'));
+      bankZone.addEventListener('drop', ev => {
+        ev.preventDefault();
+        bankZone.classList.remove('dragover');
+        const d = dragInfo(ev);
+        if (!d || d.type !== 'start') return;
+        A.slots[d.slot].pid = null;
+        save(); render();
+      });
+    }
     document.getElementById('formation').onchange = e => {
       G.aufstellung = FM.autoLineup(G, G.userClub, e.target.value);
       render();

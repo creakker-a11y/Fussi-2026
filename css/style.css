@@ -154,6 +154,12 @@ tr.hl td { background: rgba(55, 214, 122, .1); }
 .pitch-card.leer { border-style: dashed; color: var(--muted); cursor: default; }
 .pitch-card.ausfall { border-color: var(--danger); }
 .pitch-card.ausfall .n { color: var(--danger); }
+.pitch-card[draggable="true"] { cursor: grab; }
+.pitch-card[draggable="true"]:active { cursor: grabbing; }
+.pitch-card.dragover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+tr[draggable="true"] { cursor: grab; }
+tr.dragover td { background: var(--panel2); }
+.tab-wrap.dragover { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: 6px; }
 .pcard-out { position: absolute; top: 2px; right: 3px; background: transparent; border: none; color: var(--muted); font-size: 14px; line-height: 1; padding: 1px 4px; }
 .pcard-out:hover { background: transparent; border: none; color: var(--danger); }
 .pcard-attrs { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 6px; }

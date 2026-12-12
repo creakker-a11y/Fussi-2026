@@ -38,6 +38,16 @@ console.log('Gesamtstärke sichtbar & formationsabhängig:', gesamt1, '->', gesa
 const karten = doc.querySelectorAll('.pitch-card').length;
 const kartenLeer = doc.querySelectorAll('.pitch-card.leer').length;
 console.log('Spielfeld-Ansicht: ' + karten + ' Karten (' + (karten - kartenLeer) + ' besetzt, ' + kartenLeer + ' leer)', karten === 11 ? 'ok' : 'FEHLER');
+const dndCards = doc.querySelectorAll('.pitch-card[data-pcard]');
+if (dndCards.length >= 2) {
+  const nameA = dndCards[0].querySelector('.n').textContent;
+  const nameB = dndCards[1].querySelector('.n').textContent;
+  const dt = { setData(k, v) { this._d = v; }, getData() { return this._d; } };
+  const ev1 = new w.Event('dragstart'); ev1.dataTransfer = dt; dndCards[0].dispatchEvent(ev1);
+  const ev2 = new w.Event('drop'); ev2.dataTransfer = dt; dndCards[1].dispatchEvent(ev2);
+  const after = doc.querySelectorAll('.pitch-card[data-pcard]');
+  console.log('Drag & Drop Tausch ok:', after[0].querySelector('.n').textContent === nameB, '(' + nameA + ' <-> ' + nameB + ')');
+}
 const putSel = doc.querySelector('[data-put]');
 if (putSel) {
   const pid = Number(putSel.dataset.put);
