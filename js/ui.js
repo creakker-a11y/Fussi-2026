@@ -336,11 +336,13 @@
         ? `<div class="pcard-attrs">${Object.keys(ATTR_NAMEN).map(k => `<span class="attrdetail"><b>${ATTR_NAMEN[k]}</b>${p.attrs[k]}</span>`).join('')}</div>`
         : '';
       const status = ausfall ? (p.verletzt > 0 ? ' 🚑' + p.verletzt : ' 🚫' + p.gesperrt) : '';
+      const fitFarbe = p.fitness >= 75 ? 'var(--accent)' : p.fitness >= 50 ? 'var(--warn)' : 'var(--danger)';
       return `<div class="pitch-card ${ausfall ? 'ausfall' : ''}" data-pcard="${p.id}" data-slot="${i}" draggable="true" title="Ziehen: Spieler tauschen · Klicken: Attribute">
         <button class="pcard-out" data-out="${i}" title="Aus der Startelf nehmen">×</button>
         <div class="r pos-${s.pos}">${esc(s.rolle)}</div>
         <div class="n">${esc(kurzname(p.name))}</div>
         <div class="o"><b>${FM.ovr(p)}</b>${status}</div>
+        <div class="fitbar" title="Fitness ${p.fitness}%"><div class="fitbar-fill" style="width:${p.fitness}%;background:${fitFarbe}"></div><span>${p.fitness}</span></div>
         ${attrs}
       </div>`;
     };

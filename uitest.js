@@ -39,6 +39,8 @@ console.log('Gesamtstärke sichtbar & formationsabhängig:', gesamt1, '->', gesa
 const karten = doc.querySelectorAll('.pitch-card').length;
 const kartenLeer = doc.querySelectorAll('.pitch-card.leer').length;
 console.log('Spielfeld-Ansicht: ' + karten + ' Karten (' + (karten - kartenLeer) + ' besetzt, ' + kartenLeer + ' leer)', karten === 11 ? 'ok' : 'FEHLER');
+const fitBalken = doc.querySelectorAll('.fitbar span').length;
+console.log('Fitness-Balken mit Zahl:', fitBalken, fitBalken === 11 ? 'ok' : 'FEHLER');
 const ersteRolle = doc.querySelector('[data-dragpid] .posbadge');
 console.log('Bank beginnt mit Torwart:', ersteRolle && ersteRolle.textContent === 'TW' ? 'ok' : 'FEHLER (' + (ersteRolle ? ersteRolle.textContent : '?') + ')');
 const dndCards = doc.querySelectorAll('.pitch-card[data-pcard]');
