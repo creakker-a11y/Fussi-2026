@@ -177,6 +177,41 @@
 
   function defaultTrainingswoche() { return ['Ausgleich', 'Technik', 'Zweikampf', 'Ausdauer', 'Sprint']; }
 
+  /* ---------------- Fan Shop ---------------- */
+  const SHOP_MAX = 10;
+  const SHOP_ARTIKEL = [
+    { name: 'Heimtrikot', preis: 60 },
+    { name: 'Auswärtstrikot', preis: 55 },
+    { name: 'Schal', preis: 20 },
+    { name: 'Fahne', preis: 25 },
+    { name: 'Mütze', preis: 18 },
+    { name: 'Fanhoodie', preis: 50 },
+    { name: 'Tasse', preis: 10 },
+    { name: 'Wimpel', preis: 8 },
+    { name: 'Pin-Set', preis: 6 },
+    { name: 'Plüsch-Maskottchen', preis: 24 }
+  ];
+
+  function defaultShop() {
+    return ['Heimtrikot', 'Auswärtstrikot', 'Schal', 'Fahne', 'Mütze', 'Tasse'].map(name => ({ name, preis: SHOP_ARTIKEL.find(a => a.name === name).preis }));
+  }
+
+  // Wöchentlicher Fan-Shop-Umsatz: Fan-Anhang × Shop-Stufe × Preisgefühl.
+  // Überzogene Preise bremsen den Absatz, günstige Artikel verkaufen sich besser.
+  function shopEinnahmen(st, c) {
+    const shop = st.shop || [];
+    const lvl = ((c.infra || {}).fanshop) || 1;
+    let sum = 0;
+    for (const a of shop) {
+      const basis = SHOP_ARTIKEL.find(x => x.name === a.name);
+      const bp = basis ? basis.preis : a.preis;
+      const faktor = Math.pow(bp / Math.max(1, a.preis), 1.4);
+      const menge = Math.min(2500, Math.round(c.fans * 1.5 * lvl * faktor));
+      sum += menge * a.preis;
+    }
+    return Math.round(sum);
+  }
+
   // Liefert den aufgelösten Wochenplan: individuell gesetzte Einheiten bleiben,
   // alle „Standard"-Tage erben den Fokus aus der Standardwoche.
   function planForWeek(st, week) {
@@ -222,7 +257,7 @@
     }
 
     const st = {
-      version: 4, seed, saison: 2025, spieltag: 0, phase: 'saison',
+      version: 5, seed, saison: 2025, spieltag: 0, phase: 'saison',
       difficulty, rngState: null, nextPid: playerSeq,
       userClub: clubId,
       clubs, squadMap, freie,
@@ -234,6 +269,7 @@
       trainingswoche: defaultTrainingswoche(),
       trainingsOverrides: {},
       trainingAI: {},
+      shop: defaultShop(),
       transfermarkt: [],
       nachrichten: [],
       historie: [],
@@ -735,11 +771,12 @@
         c.gehaltSumme = wages;
         const eff = infraEffects(c);
         const merch = Math.round(c.fans * (c.liga === 'BL' ? 22000 : c.liga === 'BL2' ? 5500 : 4500) * eff.merchMult);
+        const shop = id === st.userClub ? shopEinnahmen(st, c) : 0;
         const staff = Math.round(wages * 0.22);
         const tv = Math.round(c.tvEinnahmen * eff.sponsorMult / 34);
-        let delta = tv + merch - wages - staff - eff.upkeep;
+        let delta = tv + merch + shop - wages - staff - eff.upkeep;
         c.geld += delta;
-        c._letzteWoche = { tv, merch, wages, staff, infra: eff.upkeep, delta };
+        c._letzteWoche = { tv, merch, shop, wages, staff, infra: eff.upkeep, delta };
         if (c.geld < 0) {
           c.geld += Math.max(0, c.budget); c.budget = 0;
           if (c.geld < 0) msg(st, c.name + ' ist zahlungsunfähig!', 'warnung');
@@ -901,6 +938,7 @@
     for (const c of st.clubs) {
       if (!c.infra) c.infra = { trainingsplatz: 1, stadionumfeld: 1, geschaeftsstelle: 1, fanshop: 1 };
     }
+    if (!st.shop) st.shop = defaultShop();
     if (!st.trainingswoche) st.trainingswoche = defaultTrainingswoche();
     if (!st.trainingsOverrides) st.trainingsOverrides = {};
     if (!st.trainingAI) {
@@ -910,7 +948,7 @@
         st.trainingAI[id] = D.TRAINING[Math.floor(rng() * D.TRAINING.length)];
       }
     }
-    st.version = 4;
+    st.version = 5;
   }
 
   FM.newGame = newGame;
@@ -926,6 +964,9 @@
   FM.infraEffects = infraEffects;
   FM.INFRA_KATEGORIEN = INFRA_KATEGORIEN;
   FM.INFRA_NAMEN = INFRA_NAMEN;
+  FM.SHOP_ARTIKEL = SHOP_ARTIKEL;
+  FM.SHOP_MAX = SHOP_MAX;
+  FM.shopEinnahmen = shopEinnahmen;
   FM.buyPlayer = buyPlayer;
   FM.sellPlayer = sellPlayer;
   FM.playMatchday = playMatchday;

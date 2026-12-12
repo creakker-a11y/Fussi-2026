@@ -70,8 +70,8 @@
 
   /* ---------------- Hauptgerüst ---------------- */
   const TABS = [
-    ['dashboard', 'Übersicht'], ['kader', 'Kader'], ['taktik', 'Taktik & Training'],
-    ['anlagen', 'Anlagen & Büro'], ['transfer', 'Transfermarkt'], ['tabelle', 'Tabellen'], ['spielplan', 'Spielplan'],
+    ['dashboard', 'Übersicht'], ['kader', 'Kader'], ['aufstellung', 'Aufstellung'], ['taktik', 'Training'],
+    ['anlagen', 'Anlagen & Büro'], ['fanshop', 'Fan Shop'], ['transfer', 'Transfermarkt'], ['tabelle', 'Tabellen'], ['spielplan', 'Spielplan'],
     ['pokal', 'Pokal'], ['statistik', 'Statistik'], ['finanzen', 'Finanzen']
   ];
 
@@ -162,12 +162,13 @@
       if (um) userMatches.push(um);
     }
     if (quick || userMatches.length === 0) {
+      tab = 'aufstellung';
       render();
       showResults(res, userMatches);
       return;
     }
     liveQueue = userMatches;
-    liveDone = () => { render(); showResults(res, userMatches); };
+    liveDone = () => { tab = 'aufstellung'; render(); showResults(res, userMatches); };
     startLive();
   }
 
@@ -250,7 +251,7 @@
   function renderTab() {
     const el = document.getElementById('content');
     if (!el) return;
-    const fn = { dashboard: tabDashboard, kader: tabKader, taktik: tabTaktik, anlagen: tabAnlagen, transfer: tabTransfer, tabelle: tabTabelle, spielplan: tabSpielplan, pokal: tabPokal, statistik: tabStatistik, finanzen: tabFinanzen }[tab];
+    const fn = { dashboard: tabDashboard, kader: tabKader, aufstellung: tabAufstellung, taktik: tabTaktik, anlagen: tabAnlagen, fanshop: tabFanshop, transfer: tabTransfer, tabelle: tabTabelle, spielplan: tabSpielplan, pokal: tabPokal, statistik: tabStatistik, finanzen: tabFinanzen }[tab];
     el.innerHTML = '';
     fn(el);
   }
@@ -360,7 +361,7 @@
     };
   }
 
-  function tabTaktik(el) {
+  function tabAufstellung(el) {
     const A = G.aufstellung;
     const sq = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a));
     const strength = FM.teamStrength(G, G.userClub, true);
@@ -385,25 +386,17 @@
         </div>
         <p style="margin-top:10px;color:var(--muted)">Teamstärke: TW ${Math.round(strength.tw)} · Abwehr ${Math.round(strength.ab)} · Mittelfeld ${Math.round(strength.mi)} · Sturm ${Math.round(strength.st)}</p>
       </div>
-      <div class="panel"><h2>Trainingswoche</h2>
-        <p style="margin-bottom:10px;color:var(--muted)">Samstag ist Spieltag, Sonntag Ruhetag. Die Tage Montag–Freitag legst du individuell fest — auch für kommende Wochen im Voraus. Junge Spieler entwickeln sich schneller; ein besserer Trainingsplatz verstärkt jede Einheit.</p>
-        <h3>Standardwoche (gilt für alle Wochen ohne Sonderplan)</h3>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-          ${['Mo', 'Di', 'Mi', 'Do', 'Fr'].map((d, i) => `<label>${d}: <select data-tpl="${i}">${trainOpts((G.trainingswoche || [])[i])}</select></label>`).join('')}
-          <label>Sa: <b>Spieltag</b></label><label>So: <b>Ruhetag</b></label>
-        </div>
-        <h3>Im Voraus planen (kommende Spieltage)</h3>
-        <p style="margin-bottom:8px;color:var(--muted)">„Standard" übernimmt automatisch den jeweiligen Tag aus der Standardwoche. Individuell gesetzte Einheiten bleiben erhalten und ändern keine anderen Tage.</p>
-        <div class="tab-wrap"><table>
-          <tr><th>Woche</th><th>Mo</th><th>Di</th><th>Mi</th><th>Do</th><th>Fr</th><th></th></tr>
-          ${weekRows()}
-        </table></div>
-        <h3>Effektiver Plan dieser Woche</h3>
-        <p>${FM.planForWeek(G, G.spieltag).map((d, i) => `<span class="badge ${d === 'Ruhetag' ? 'b-verl' : 'b-elo'}">${['Mo','Di','Mi','Do','Fr'][i]}: ${esc(d)}</span>`).join(' ')} <span class="badge">Sa: Spiel</span> <span class="badge">So: Ruhe</span></p>
+      <div class="panel"><h2>Kaderstatus</h2>
+        <p style="margin-bottom:10px;color:var(--muted)">Nach jedem Spieltag und jeder Pokalrunde landest du automatisch hier — prüfe verletzte und gesperrte Spieler und passe die Aufstellung an.</p>
         <h3>Verletztenliste</h3>
         ${G.squadMap[G.userClub].filter(p => p.verletzt > 0).map(p => `<div class="msg">🚑 ${esc(p.name)} — ${p.verletzt} Woche(n)</div>`).join('') || '<i>Niemand verletzt.</i>'}
         <h3>Gesperrte</h3>
         ${G.squadMap[G.userClub].filter(p => p.gesperrt > 0).map(p => `<div class="msg">🚫 ${esc(p.name)} — ${p.gesperrt} Spieltag(e)</div>`).join('') || '<i>Niemand gesperrt.</i>'}
+        <h3>Form &amp; Fitness der Aufstellung</h3>
+        ${A.slots.map(s => {
+          const p = s.pid != null ? sq.find(x => x.id === s.pid) : null;
+          return p ? `<div class="resline"><span>${esc(p.name)}</span><span class="num">${formBar(p.form)} ${fitBar(p.fitness)}</span></div>` : '';
+        }).join('')}
       </div>
     </div>`;
     document.getElementById('formation').onchange = e => {
@@ -421,6 +414,25 @@
       A.slots[i].pid = sel.value === '' ? null : Number(sel.value);
       save(); render();
     });
+  }
+
+  function tabTaktik(el) {
+    el.innerHTML = `<div class="panel"><h2>Trainingswoche</h2>
+        <p style="margin-bottom:10px;color:var(--muted)">Samstag ist Spieltag, Sonntag Ruhetag. Die Tage Montag–Freitag legst du individuell fest — auch für kommende Wochen im Voraus. Junge Spieler entwickeln sich schneller; ein besserer Trainingsplatz verstärkt jede Einheit.</p>
+        <h3>Standardwoche (gilt für alle Wochen ohne Sonderplan)</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+          ${['Mo', 'Di', 'Mi', 'Do', 'Fr'].map((d, i) => `<label>${d}: <select data-tpl="${i}">${trainOpts((G.trainingswoche || [])[i])}</select></label>`).join('')}
+          <label>Sa: <b>Spieltag</b></label><label>So: <b>Ruhetag</b></label>
+        </div>
+        <h3>Im Voraus planen (kommende Spieltage)</h3>
+        <p style="margin-bottom:8px;color:var(--muted)">„Standard" übernimmt automatisch den jeweiligen Tag aus der Standardwoche. Individuell gesetzte Einheiten bleiben erhalten und ändern keine anderen Tage.</p>
+        <div class="tab-wrap"><table>
+          <tr><th>Woche</th><th>Mo</th><th>Di</th><th>Mi</th><th>Do</th><th>Fr</th><th></th></tr>
+          ${weekRows()}
+        </table></div>
+        <h3>Effektiver Plan dieser Woche</h3>
+        <p>${FM.planForWeek(G, G.spieltag).map((d, i) => `<span class="badge ${d === 'Ruhetag' ? 'b-verl' : 'b-elo'}">${['Mo','Di','Mi','Do','Fr'][i]}: ${esc(d)}</span>`).join(' ')} <span class="badge">Sa: Spiel</span> <span class="badge">So: Ruhe</span></p>
+      </div>`;
     el.querySelectorAll('[data-tpl]').forEach(sel => sel.onchange = () => {
       G.trainingswoche = G.trainingswoche || [];
       G.trainingswoche[Number(sel.dataset.tpl)] = sel.value;
@@ -500,6 +512,61 @@
       save();
       render();
     });
+  }
+
+  function tabFanshop(el) {
+    const c = G.clubs[G.userClub];
+    G.shop = G.shop || [];
+    const lvl = c.infra.fanshop;
+    const lw = c._letzteWoche || {};
+    const menge = a => {
+      const basis = FM.SHOP_ARTIKEL.find(x => x.name === a.name);
+      const bp = basis ? basis.preis : a.preis;
+      const faktor = Math.pow(bp / Math.max(1, a.preis), 1.4);
+      return Math.min(2500, Math.round(c.fans * 1.5 * lvl * faktor));
+    };
+    const rest = FM.SHOP_ARTIKEL.filter(a => !G.shop.some(x => x.name === a.name));
+    el.innerHTML = `<div class="panel"><h2>Fan Shop</h2>
+      <p style="margin-bottom:10px;color:var(--muted)">Bestimme Sortiment und Preise deiner Merchandising-Artikel (maximal ${FM.SHOP_MAX}). Die Erlöse fließen wöchentlich aufs Vereinskonto. Hohe Preise bremsen den Absatz, günstige Artikel verkaufen sich besser. Fans: <b>${c.fans}/100</b> · Shop-Stufe: <b>${lvl}/5</b></p>
+      <div class="tab-wrap"><table>
+        <tr><th>Artikel</th><th class="num">Preis (€)</th><th class="num">Absatz / Woche</th><th class="num">Erlös / Woche</th><th></th></tr>
+        ${G.shop.map((a, i) => `<tr>
+          <td><b>${esc(a.name)}</b></td>
+          <td class="num"><input type="number" min="1" step="1" value="${a.preis}" data-price="${i}" style="width:90px"></td>
+          <td class="num">${menge(a)} Stk.</td>
+          <td class="num"><b>${eur(menge(a) * a.preis)}</b></td>
+          <td><button class="danger" data-del="${i}">Entfernen</button></td>
+        </tr>`).join('') || '<tr><td colspan="5"><i>Kein Sortiment — nimm Artikel auf, um Einnahmen zu erzielen.</i></td></tr>'}
+      </table></div>
+      ${G.shop.length >= FM.SHOP_MAX ? `<p style="margin-top:10px;color:var(--muted)">Maximum von ${FM.SHOP_MAX} Artikeln erreicht — entferne zuerst einen Artikel.</p>` : `
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center">
+        <select id="shopnew">${rest.map(a => `<option value="${esc(a.name)}">${esc(a.name)} (üblich: ${a.preis} €)</option>`).join('') || '<option value="">Eigener Artikel</option>'}</select>
+        <input id="shopcustom" type="text" placeholder="Eigener Artikelname" style="width:220px">
+        <button class="primary" id="shopadd">Artikel aufnehmen</button>
+      </div>`}
+      <h3 style="margin-top:14px">Letzte Woche</h3>
+      <div class="msg">Fan-Shop-Erlös: <b style="color:var(--gold)">+${eur(lw.shop || 0)}</b> wöchentlich — wächst mit Fan-Anhang, Preisen und Ausbau des Fan Shops.</div>
+    </div>`;
+    el.querySelectorAll('[data-price]').forEach(inp => inp.onchange = () => {
+      const a = G.shop[Number(inp.dataset.price)];
+      if (!a) return;
+      a.preis = Math.max(1, Math.round(Number(inp.value) || 1));
+      save(); render();
+    });
+    el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      G.shop.splice(Number(b.dataset.del), 1);
+      save(); render();
+    });
+    const addBtn = document.getElementById('shopadd');
+    if (addBtn) addBtn.onclick = () => {
+      if (G.shop.length >= FM.SHOP_MAX) return;
+      const custom = document.getElementById('shopcustom').value.trim();
+      const name = custom || document.getElementById('shopnew').value;
+      if (!name || G.shop.some(x => x.name.toLowerCase() === name.toLowerCase())) { alert('Artikelname fehlt oder existiert bereits.'); return; }
+      const preset = FM.SHOP_ARTIKEL.find(a => a.name === name);
+      G.shop.push({ name, preis: preset ? preset.preis : 15 });
+      save(); render();
+    };
   }
 
   function tabTransfer(el) {

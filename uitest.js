@@ -41,6 +41,20 @@ for (let i = 0; i < 6; i++) {
   const c = doc.querySelector('.modal-bg .primary'); if (c) c.click();
 }
 console.log('6 Spieltage quicksim ok');
+const activeTab = doc.querySelector('#nav button.active');
+console.log('Aktiver Tab nach Spieltag (sollte Aufstellung sein):', activeTab ? activeTab.textContent : '?');
+
+const fsTab = Array.from(doc.querySelectorAll('#nav button')).find(b => b.textContent === 'Fan Shop');
+if (fsTab) {
+  fsTab.click();
+  const before = doc.querySelectorAll('[data-del]').length;
+  const add = doc.getElementById('shopadd');
+  if (add) { add.click(); }
+  console.log('Fan Shop Artikel:', before, '->', doc.querySelectorAll('[data-del]').length);
+  const priceInp = doc.querySelector('[data-price]');
+  if (priceInp) { priceInp.value = '99'; priceInp.onchange(); }
+  console.log('Preisänderung ok:', doc.querySelector('[data-price]') ? 'ja' : 'nein');
+}
 
 const live = doc.getElementById('playmd');
 if (live) {

@@ -20,11 +20,13 @@ python3 -m http.server 8080
 - **Vollsimulierte Ligen**: Spieltage mit Live-Ticker (Tore, Karten, Verletzungen, minute-genau), Ø ~3,4 Tore/Spiel, realistischer Heimvorteil
 - **Kader-Management**: generierte Spieler mit 7 Attributen, Form, Fitness, Moral, Verletzungen, Sperren, Verträgen, Marktwerten und Potenzial
 - **Taktik**: 7 Formationen (4-4-2, 4-2-3-1, 3-5-2, …), Verhaltensweise (Offensiv/Defensiv/Konter), Pressing, automatische Aufstellung, handvergebene Positionen
+- **Aufstellungs-Tab**: eigener Bildschirm für Formation, Taktik und elf Startplätze — nach jedem Spieltag und jeder Pokalrunde springt das Spiel automatisch dorthin zurück (Verletzten- und Sperrenliste inklusive)
 - **Training individuell pro Wochentag**: Standardwoche (Mo–Fr frei, Sa Spieltag, So Ruhetag) plus Vorausplanung für die kommenden Spieltage — jede Einheit wirkt einzeln auf Attribute und Fitness
 - **Vereinsanlagen mit Ausbau** (Stufen 1–5): **Trainingsplatz** (Trainingseffekt, Fitness-Erholung, weniger Verletzungen), **Stadionumfeld** (Zuschauer, Fan-Wachstum), **Geschäftsbüro** (TV-/Sponsorengelder), **Fan Shop** (Merchandising) — Ausbau kostet Vereinsgeld, unterhält laufende Kosten; auch die KI-Vereine bauen aus
 - **Spielplan mit echtem Heim/Auswärts-Wechsel**: keine Serie von Heim- oder Auswärtsspielen über zwei Spiele hinaus
 - **Transfermarkt**: KI-Vereine setzen Spieler auf die Liste, ablösefreie Spieler, Verkauf mit eigener Ablöseforderung, Transferbudget getrennt vom Vereinskonto
-- **Finanzen**: TV-Gelder nach Liga, echte Ticket-Einnahmen pro Heimspiel (Preis je Liga × Zuschauer), Merchandising über den Fan Shop, Gehälter, Personal, Anlagenkosten
+- **Fan Shop mit eigenem Sortiment**: bis zu 10 Artikel (Trikot, Schal, Fahne, Mütze, …) mit frei einstellbaren Preisen — hohe Preise bremsen den Absatz, günstige Artikel verkaufen sich besser; Erlöse fließen wöchentlich aufs Vereinskonto und wachsen mit Fan-Anhang und Shop-Ausbau
+- **Finanzen**: TV-Gelder nach Liga, echte Ticket-Einnahmen pro Heimspiel (Preis je Liga × Zuschauer), Merchandising und Fan-Shop-Erlöse, Gehälter, Personal, Anlagenkosten
 - **Vorstand**: Saisonziel je nach Verein und Schwierigkeit, Vertrauen, Entlassung bei dauerhaftem Misserfolg
 - **DFB-Pokal** mit 64 Teams (inkl. fiktiver Regionalligisten) über die Saison
 - **Auf- und Abstieg** wie in echt: direkte Auf-/Absteiger plus **Relegation** (Hin- und Rückspiel) zwischen 1./2. und 2./3. Liga

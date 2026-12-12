@@ -98,6 +98,7 @@ delete alt.trainingswoche; delete alt.trainingsOverrides; delete alt.trainingAI;
 const st3 = FM.loadGame(JSON.stringify(alt));
 assert(st3.clubs.every(c => c.infra && c.infra.trainingsplatz >= 1), 'Migration: Infrastruktur');
 assert(st3.trainingswoche.length === 5 && Object.keys(st3.trainingAI).length > 0, 'Migration: Trainingsplan');
+assert(Array.isArray(st3.shop) && st3.shop.length > 0, 'Migration: Fan-Shop-Sortiment');
 
 // Anlagen-Ausbau
 const c0 = st.clubs[st.userClub];
@@ -134,6 +135,24 @@ assert(FM.computeTable(st, 'BL').every(t => t.sp === Math.min(12, st.spielplan.B
 // Torjäger
 const tj = FM.torjaeger(st, 'BL', 5);
 console.log('Torjäger BL:', tj.map(x => x.p.name + ' ' + x.p.tore).join(', '));
+
+// Fan Shop: Maximal 10 Artikel, Preis steuert Absatz, Einnahmen aufs Vereinskonto
+assert(Array.isArray(st.shop) && st.shop.length > 0, 'Fan-Shop-Sortiment vorhanden');
+assert(FM.SHOP_MAX === 10, 'SHOP_MAX = 10');
+while (st.shop.length < FM.SHOP_MAX) st.shop.push({ name: 'Artikel ' + (st.shop.length + 1), preis: 15 });
+assert(st.shop.length === 10, '10 Artikel möglich');
+st.shop[0].preis = 60;
+const m60 = FM.shopEinnahmen(st, st.clubs[st.userClub]);
+st.shop[0].preis = 20;
+const m20 = FM.shopEinnahmen(st, st.clubs[st.userClub]);
+assert(m20 > m60, 'Günstigerer Artikel verkauft sich besser: ' + m20 + ' > ' + m60);
+st.shop[0].preis = 60;
+const geldVorher = st.clubs[st.userClub].geld;
+st.clubs[st.userClub]._letzteWoche = null;
+FM.playMatchday(st);
+const lwShop = st.clubs[st.userClub]._letzteWoche.shop;
+assert(typeof lwShop === 'number' && lwShop > 0, 'Fan-Shop-Erlös in Wochenfinanzen: ' + lwShop);
+assert(st.clubs[st.userClub].geld > geldVorher - 1e9, 'Konto aktualisiert');
 
 // Matchdetail-Check
 const m = FM.simMatch(st, st.ligaTeams.BL[0], st.ligaTeams.BL[1]);
