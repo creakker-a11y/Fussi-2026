@@ -581,7 +581,7 @@
     const maxW = Math.min(G.spieltag + 8, FM.seasonLength(G) - 1);
     for (let w = G.spieltag; w <= maxW; w++) {
       const raw = (G.trainingsOverrides && G.trainingsOverrides[w]) || null;
-      out += `<tr><td><b>ST ${w + 1}</b>${w === G.spieltag ? ' <span class="badge b-auf">aktuell</span>' : ''}</td>`;
+      out += `<tr><td><b>Spieltag ${w + 1}</b>${w === G.spieltag ? ' <span class="badge b-auf">aktuell</span>' : ''}</td>`;
       for (let d = 0; d < 5; d++) {
         const cur = raw && raw[d] && raw[d] !== 'Standard' ? raw[d] : 'Standard';
         out += `<td><select data-week="${w}" data-day="${d}">${['Standard', ...FM.TRAINING, 'Ruhetag'].map(o => `<option value="${o}" ${cur === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td>`;
