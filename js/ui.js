@@ -314,7 +314,8 @@
 
   function tabKader(el) {
     const A = G.aufstellung;
-    const sq = G.squadMap[G.userClub].slice().sort((a, b) => a.pos.localeCompare(b.pos) || FM.ovr(b) - FM.ovr(a));
+    const posOrder = { TW: 0, AB: 1, MI: 2, ST: 3 };
+    const sq = G.squadMap[G.userClub].slice().sort((a, b) => (posOrder[a.pos] - posOrder[b.pos]) || (FM.ovr(b) - FM.ovr(a)));
     const sqOvr = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a));
     const strength = FM.teamStrength(G, G.userClub, true);
     const inElf = new Set(A.slots.filter(s => s.pid != null).map(s => s.pid));

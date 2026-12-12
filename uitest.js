@@ -23,7 +23,8 @@ for (const b of Array.from(doc.querySelectorAll('#nav button'))) b.click();
 console.log('Tab-Wechsel ok');
 
 doc.querySelectorAll('#nav button')[1].click();
-const sellBtn = doc.querySelector('[data-sell]');
+const sellBtnsAll = doc.querySelectorAll('[data-sell]');
+const sellBtn = sellBtnsAll[sellBtnsAll.length - 1];
 if (sellBtn) { sellBtn.click(); const go = doc.getElementById('sellgo'); console.log('Verkaufsdialog:', !!go); if (go) go.click(); }
 const auto = doc.getElementById('auto'); if (auto) auto.click();
 console.log('Auto-Aufstellung ok');
@@ -38,6 +39,8 @@ console.log('Gesamtstärke sichtbar & formationsabhängig:', gesamt1, '->', gesa
 const karten = doc.querySelectorAll('.pitch-card').length;
 const kartenLeer = doc.querySelectorAll('.pitch-card.leer').length;
 console.log('Spielfeld-Ansicht: ' + karten + ' Karten (' + (karten - kartenLeer) + ' besetzt, ' + kartenLeer + ' leer)', karten === 11 ? 'ok' : 'FEHLER');
+const ersteRolle = doc.querySelector('[data-dragpid] .posbadge');
+console.log('Bank beginnt mit Torwart:', ersteRolle && ersteRolle.textContent === 'TW' ? 'ok' : 'FEHLER (' + (ersteRolle ? ersteRolle.textContent : '?') + ')');
 const dndCards = doc.querySelectorAll('.pitch-card[data-pcard]');
 if (dndCards.length >= 2) {
   const nameA = dndCards[0].querySelector('.n').textContent;

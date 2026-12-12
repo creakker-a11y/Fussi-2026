@@ -642,6 +642,9 @@
     if (idx < 0) return { ok: false, msg: 'Spieler nicht im Kader.' };
     const p = sq[idx];
     if (sq.length <= 16) return { ok: false, msg: 'Kader wäre zu klein (mind. 17 Spieler).' };
+    if (p.pos === 'TW' && sq.filter(x => x.pos === 'TW').length <= 2) {
+      return { ok: false, msg: 'Der Kader braucht mindestens zwei Torwarte — verpflichte zuerst einen neuen Keeper.' };
+    }
     // KI-Käufer finden
     const buyers = ['BL', 'BL2', 'L3'].flatMap(l => st.ligaTeams[l]).filter(id => id !== st.userClub);
     const buyer = buyers[Math.floor(FM.__rng() * buyers.length)];

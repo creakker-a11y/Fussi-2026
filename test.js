@@ -72,6 +72,15 @@ for (const l of ['BL', 'BL2', 'L3']) {
 const blTab = FM.computeTable(st, 'BL');
 console.log('BL Tabellenführung nach Saison:', st.clubs[blTab[0].id].name, blTab[0].pkt, 'Pkt');
 
+// Letzter Torwart kann nicht verkauft werden
+const tws = st.squadMap[st.userClub].filter(p => p.pos === 'TW');
+const starterTW = st.aufstellung.slots.find(s => s.pos === 'TW');
+const backupTW = tws.find(p => p.id !== (starterTW && starterTW.pid));
+if (backupTW) {
+  const rGuard = FM.sellPlayer(st, backupTW.id, backupTW.marktwert);
+  assert(rGuard.ok === false, 'Backup-TW ist geschützt (mind. 2 TW im Kader): ' + rGuard.msg);
+}
+
 // Transfermarkt + Kauf
 FM.refreshTransfermarkt(st, FM.mulberry32(7));
 const entry = st.transfermarkt.find(e => e.clubId !== null);
