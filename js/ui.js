@@ -331,7 +331,8 @@
       if (p.fuss === 'links') return '<span class="fuss fuss-l" title="Linksfuß">🦶</span>';
       return '<span class="fuss" title="Rechtsfuß (beidfüßig)">🦶</span><span class="fuss fuss-l" title="Linksfuß (beidfüßig)">🦶</span>';
     };
-    const nebenHtml = p => `<span class="attrdetail"><b>Nebenrollen</b>${p.neben && p.neben.length ? p.neben.map(n => `<span title="${esc(FM.ROLLEN[n.rolle] || n.rolle)}">${n.rolle}</span> <b>${n.staerke}</b>`).join(' · ') : '—'}</span><span class="attrdetail"><b>Fuß</b>${fussHtml(p)}</span>`;
+    const fussDetail = p => `<span class="attrdetail"><b>Fuß</b>${fussHtml(p)}</span>`;
+    const nebenKurz = p => p.neben && p.neben.length ? ` <span class="neben">${p.neben.map(n => `<span title="${esc(FM.ROLLEN[n.rolle] || n.rolle)}">${n.rolle}</span> ${n.staerke}`).join(' · ')}</span>` : '';
     const gesamt = Math.round(strength.tw * 0.2 + strength.ab * 0.3 + strength.mi * 0.25 + strength.st * 0.25);
     const gesamtFarbe = gesamt >= 80 ? 'var(--accent)' : gesamt >= 65 ? 'var(--gold)' : 'var(--warn)';
     const pitchCard = s => {
@@ -340,7 +341,7 @@
       if (!p) return `<div class="pitch-card leer" data-slot="${i}" title="Spieler aus dem Kader hierher ziehen"><div class="r pos-${s.pos}">${esc(s.rolle)}</div><div class="n">— leer —</div><div class="o">—</div></div>`;
       const ausfall = p.verletzt > 0 || p.gesperrt > 0;
       const attrs = attrOffen.has(p.id)
-        ? `<div class="pcard-attrs">${Object.keys(ATTR_NAMEN).map(k => `<span class="attrdetail"><b>${ATTR_NAMEN[k]}</b>${p.attrs[k]}</span>`).join('')}${nebenHtml(p)}</div>`
+        ? `<div class="pcard-attrs">${Object.keys(ATTR_NAMEN).map(k => `<span class="attrdetail"><b>${ATTR_NAMEN[k]}</b>${p.attrs[k]}</span>`).join('')}${fussDetail(p)}</div>`
         : '';
       const status = ausfall ? (p.verletzt > 0 ? ' 🚑' + p.verletzt : ' 🚫' + p.gesperrt) : '';
       const fitKlasse = p.fitness >= 75 ? 'hoch' : p.fitness >= 50 ? 'mittel' : 'tief';
@@ -359,7 +360,7 @@
       ['MITTELFELD', A.slots.filter(s => s.pos === 'MI')],
       ['STURM', A.slots.filter(s => s.pos === 'ST')]
     ];
-    const zellen = p => `<td><span class="posbadge pos-${p.pos}">${p.pos}</span></td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
+    const zellen = p => `<td><span class="posbadge pos-${p.pos}">${p.pos}</span>${nebenKurz(p)}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td>
       <td class="num">${formBar(p.form)}</td><td class="num">${fitBar(p.fitness)}</td>
       <td>${statusBadge(p)}</td>
       <td class="num">${eur(p.marktwert)}</td><td class="num">${eur(p.gehalt)}</td><td class="num">${p.vertrage} J.</td>`;
@@ -367,7 +368,7 @@
       if (!attrOffen.has(p.id)) return '';
       const a = p.attrs;
       return `<tr class="attrrow"><td colspan="11">
-        <span class="attrdetail"><b>Tempo</b>${a.tempo}</span><span class="attrdetail"><b>Abschluss</b>${a.abschluss}</span><span class="attrdetail"><b>Passspiel</b>${a.pass}</span><span class="attrdetail"><b>Zweikampf</b>${a.zweikampf}</span><span class="attrdetail"><b>Technik</b>${a.technik}</span><span class="attrdetail"><b>Kondition</b>${a.kondition}</span>${nebenHtml(p)}
+        <span class="attrdetail"><b>Tempo</b>${a.tempo}</span><span class="attrdetail"><b>Abschluss</b>${a.abschluss}</span><span class="attrdetail"><b>Passspiel</b>${a.pass}</span><span class="attrdetail"><b>Zweikampf</b>${a.zweikampf}</span><span class="attrdetail"><b>Technik</b>${a.technik}</span><span class="attrdetail"><b>Kondition</b>${a.kondition}</span>${fussDetail(p)}
       </td></tr>`;
     };
     const attrBtn = p => `<button data-attr="${p.id}" title="Attribute ein-/ausblenden">${attrOffen.has(p.id) ? '▲' : '▼'}</button>`;

@@ -103,7 +103,10 @@ if (attrBtn) {
   attrBtn.click();
   console.log('Attribute aufklappen ok:', !!doc.querySelector('.attrrow'));
   console.log('Fußabdruck ok:', !!doc.querySelector('.attrrow .fuss'));
-  console.log('Nebenrollen mit Stärke ok:', /Nebenrollen/.test(doc.querySelector('.attrrow').textContent) && /\d{2}/.test(doc.querySelector('.attrrow').textContent.split('Nebenrollen')[1] || ''));
+  const neben = doc.querySelector('.neben');
+  console.log('Nebenrollen in der Tabelle ok:', !!neben && /\d{2}/.test(neben.textContent));
+  console.log('Nebenrollen nicht in Attributen ok:', !/Nebenrollen/.test((doc.querySelector('.attrrow') || {}).textContent || ''));
+  if (!neben || !/\d{2}/.test(neben.textContent)) process.exit(1);
   attrBtn.click();
   console.log('Attribute zuklappen ok:', !doc.querySelector('.attrrow'));
 }
