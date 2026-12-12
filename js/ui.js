@@ -551,7 +551,7 @@
       const plan = FM.autoTrainingsplan(G);
       G.trainingswoche = plan.slice();
       G.trainingsOverrides = G.trainingsOverrides || {};
-      const maxW = Math.min(G.spieltag + 8, FM.seasonLength(G) - 1);
+      const maxW = Math.min(G.spieltag + 4, FM.seasonLength(G) - 1);
       for (let w = G.spieltag; w <= maxW; w++) G.trainingsOverrides[w] = plan.slice();
       FM.msg(G, 'Automatischer Trainingsplan übernommen: ' + plan.join(' · ') + ' (Intensität: ' + FM.intensitaetVon(plan) + ').', 'info');
       save(); render();
@@ -578,7 +578,7 @@
 
   function weekRows() {
     let out = '';
-    const maxW = Math.min(G.spieltag + 8, FM.seasonLength(G) - 1);
+    const maxW = Math.min(G.spieltag + 4, FM.seasonLength(G) - 1);
     for (let w = G.spieltag; w <= maxW; w++) {
       const raw = (G.trainingsOverrides && G.trainingsOverrides[w]) || null;
       out += `<tr><td><b>Spieltag ${w + 1}</b>${w === G.spieltag ? ' <span class="badge b-auf">aktuell</span>' : ''}</td>`;
