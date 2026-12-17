@@ -649,13 +649,12 @@
     const lw = c._letzteWoche || {};
     const menge = a => {
       const ek = FM.shopEk(a);
-      const ideal = 4 * ek;
-      const faktor = Math.pow(ideal / Math.max(1, a.preis), 4 / 3);
+      const ideal = 5.5 * ek;
+      const faktor = Math.pow(ideal / Math.max(1, a.preis), 9 / 7);
       return Math.min(2500, Math.round(c.fans * 1.5 * lvl * faktor));
     };
     const rest = FM.SHOP_ARTIKEL.filter(a => !G.shop.some(x => x.name === a.name));
     el.innerHTML = `<div class="panel"><h2>Fan Shop</h2>
-      <p style="margin-bottom:10px;color:var(--muted)">Bestimme Sortiment und Preise deiner Merchandising-Artikel (maximal ${FM.SHOP_MAX}). Jeder Artikel hat einen <b>Einkaufspreis</b> — dein Gewinn pro Stück ist Verkaufspreis minus Einkauf. Der Absatz reagiert auf den Preis: <b>ca. 300 % Marge (4 × Einkauf)</b> bringt den größten Gewinn, darunter steigt der Absatz leicht, darunter sinkt er stark — und unter dem Einkaufspreis machst du Verlust. Fans: <b>${c.fans}/100</b> · Shop-Stufe: <b>${lvl}/5</b></p>
       <div class="tab-wrap"><table>
         <tr><th>Artikel</th><th class="num">Einkauf (€)</th><th class="num">Verkaufspreis (€)</th><th class="num">Absatz / Woche</th><th class="num">Gewinn / Woche</th><th></th></tr>
         ${G.shop.map((a, i) => { const ek = FM.shopEk(a); const g = menge(a) * (a.preis - ek); return `<tr>

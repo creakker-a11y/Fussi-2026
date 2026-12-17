@@ -275,18 +275,18 @@
 
   /* ---------------- Fan Shop ---------------- */
   const SHOP_MAX = 10;
-  // ek = Einkaufspreis; preis = üblicher Verkaufspreis mit 300 % Marge (4 × ek).
+  // ek = Einkaufspreis; preis = üblicher Verkaufspreis mit ca. 450 % Marge (Optimum im Zielband 350-550 %).
   const SHOP_ARTIKEL = [
-    { name: 'Heimtrikot', ek: 15, preis: 60 },
-    { name: 'Auswärtstrikot', ek: 14, preis: 56 },
-    { name: 'Schal', ek: 5, preis: 20 },
-    { name: 'Fahne', ek: 6, preis: 24 },
-    { name: 'Mütze', ek: 4, preis: 16 },
-    { name: 'Fanhoodie', ek: 12, preis: 48 },
-    { name: 'Tasse', ek: 2, preis: 8 },
-    { name: 'Wimpel', ek: 2, preis: 8 },
-    { name: 'Pin-Set', ek: 1, preis: 4 },
-    { name: 'Plüsch-Maskottchen', ek: 6, preis: 24 }
+    { name: 'Heimtrikot', ek: 15, preis: 68 },
+    { name: 'Auswärtstrikot', ek: 14, preis: 63 },
+    { name: 'Schal', ek: 5, preis: 23 },
+    { name: 'Fahne', ek: 6, preis: 27 },
+    { name: 'Mütze', ek: 4, preis: 18 },
+    { name: 'Fanhoodie', ek: 12, preis: 54 },
+    { name: 'Tasse', ek: 2, preis: 9 },
+    { name: 'Wimpel', ek: 2, preis: 9 },
+    { name: 'Pin-Set', ek: 1, preis: 5 },
+    { name: 'Plüsch-Maskottchen', ek: 6, preis: 27 }
   ];
 
   function defaultShop() {
@@ -302,17 +302,17 @@
   }
 
   // Wöchentlicher Fan-Shop-Gewinn: Marge (Verkaufspreis minus Einkaufspreis) × Absatz.
-  // Absatz reagiert auf den Preis im Verhältnis zum Idealpreis (300 % Marge = 4 × EK):
-  // Exponent 4/3 sorgt dafür, dass der Gewinn GENAU bei 300 % Marge maximiert ist —
-  // Dumpingpreise (unter EK) fahren Verlust, überzogene Preise bremsen den Absatz.
+  // Der Gewinn ist bei 450 % Marge (4,5 × EK) maximal — der optimale Bereich
+  // (nahezu gleicher Gewinn) liegt bei 350-550 % Marge. Dumpingpreise (unter EK)
+  // fahren Verlust, überzogene Preise bremsen den Absatz überproportional.
   function shopEinnahmen(st, c) {
     const shop = st.shop || [];
     const lvl = ((c.infra || {}).fanshop) || 1;
     let sum = 0;
     for (const a of shop) {
       const ek = shopEk(a);
-      const ideal = 4 * ek;
-      const faktor = Math.pow(ideal / Math.max(1, a.preis), 4 / 3);
+      const ideal = 5.5 * ek;
+      const faktor = Math.pow(ideal / Math.max(1, a.preis), 9 / 7);
       const menge = Math.min(2500, Math.round(c.fans * 1.5 * lvl * faktor));
       sum += menge * (a.preis - ek);
     }

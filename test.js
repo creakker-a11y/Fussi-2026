@@ -223,17 +223,18 @@ assert(Array.isArray(st.shop) && st.shop.length > 0, 'Fan-Shop-Sortiment vorhand
 assert(FM.SHOP_MAX === 10, 'SHOP_MAX = 10');
 while (st.shop.length < FM.SHOP_MAX) st.shop.push({ name: 'Artikel ' + (st.shop.length + 1), ek: 4, preis: 16 });
 assert(st.shop.length === 10, '10 Artikel möglich');
-const t = st.shop[0]; // Heimtrikot: EK 15 €, Idealpreis 60 € (300 % Marge)
+const t = st.shop[0]; // Heimtrikot: EK 15 €; optimale Marge 350-550 % (Peak 450 % = 67,50 €)
 const gewinnBei = preis => { t.preis = preis; return FM.shopEinnahmen(st, st.clubs[st.userClub]); };
-const gIdeal = gewinnBei(60), gTeuer = gewinnBei(120), gDampfer = gewinnBei(75);
-assert(gIdeal > gTeuer, '300 % Marge schlägt überteuert (120 €): ' + gIdeal + ' > ' + gTeuer);
-assert(gIdeal > gDampfer, '300 % Marge schlägt 400 % Marge (75 €): ' + gIdeal + ' > ' + gDampfer);
+const gPeak = gewinnBei(68), gBandUnten = gewinnBei(53), gBandOben = gewinnBei(82), gDrunter = gewinnBei(40), gTeuer = gewinnBei(120);
+assert(gPeak >= gBandUnten && gPeak >= gBandOben, 'Optimale Marge im Band 350-550 % (Peak 450 %): ' + gPeak + ' >= ' + gBandUnten + '/' + gBandOben);
+assert(gPeak > gDrunter, 'Marge unter 350 % (40 €) bringt weniger Gewinn: ' + gPeak + ' > ' + gDrunter);
+assert(gPeak > gTeuer, 'Überteuert (120 €) bringt weniger Gewinn: ' + gPeak + ' > ' + gTeuer);
 const st1 = JSON.parse(JSON.stringify(st));
 st1.shop = [{ name: 'Heimtrikot', ek: 15, preis: 12 }];
 const dumpSolo = FM.shopEinnahmen(st1, st1.clubs[st1.userClub]);
 assert(dumpSolo < 0, 'Verkaufspreis unter Einkaufspreis = Verlust: ' + dumpSolo);
 assert(FM.shopEk({ name: 'Heimtrikot' }) === 15, 'Einkaufspreis Heimtrikot = 15 €');
-gewinnBei(60);
+gewinnBei(68);
 const geldVorher = st.clubs[st.userClub].geld;
 st.clubs[st.userClub]._letzteWoche = null;
 FM.playMatchday(st);
