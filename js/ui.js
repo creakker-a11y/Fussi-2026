@@ -91,26 +91,13 @@
     if (!G) return renderStart();
     if (G.phase === 'entlassen') return renderEntlassen();
     if (G.phase === 'saisonEnde') return renderSaisonEnde();
-    const c = G.clubs[G.userClub];
-    const trust = G.board.vertrauen;
-    const mdLen = G.spielplan[c.liga].length;
     app.innerHTML = `
-      <div class="topbar">
-        <div><div class="club">${esc(c.name)}</div>
-        <div class="meta">${esc(FM.LIGEN[c.liga].name)} · Saison ${G.saison}/${String(G.saison + 1).slice(2)} · Spieltag ${Math.min(G.spieltag + 1, mdLen)} von ${mdLen}</div></div>
-        <div class="kpis">
-          <div class="kpi"><div class="l">Konto</div><div class="v money">${eur(c.geld)}</div></div>
-          <div class="kpi"><div class="l">Transferbudget</div><div class="v money">${eur(c.budget)}</div></div>
-          <div class="kpi"><div class="l">Platz / Ziel</div><div class="v">${aktPlatz()} / ${G.board.ziel}</div></div>
-          <div class="kpi"><div class="l">Vertrauen</div><div class="v ${trust > 40 ? 'ok' : 'bad'}">${trust}%</div></div>
-        </div>
-      </div>
+      <div class="nav" id="nav"></div>
       <div class="matchday-bar">
         <button class="primary" id="playmd">▶ Spieltag spielen</button>
         <button id="quickmd">⏩ Schnellsimulation</button>
         <span class="next" id="flashmsg"></span>
       </div>
-      <div class="nav" id="nav"></div>
       <div id="content"></div>
       <div class="endbar">
         <button id="savebtn">💾 Speichern</button>

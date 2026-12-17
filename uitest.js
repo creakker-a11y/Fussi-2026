@@ -17,14 +17,14 @@ const buttons0 = doc.querySelectorAll('#clubpick button');
 console.log('Startscreen-Vereine:', buttons0.length);
 buttons0[0].click();
 doc.getElementById('startbtn').click();
-console.log('Verein:', doc.querySelector('.club') ? doc.querySelector('.club').textContent : 'FEHLT');
+console.log('Verein:', doc.getElementById('meinverein') && doc.querySelector('#meinverein > div') ? doc.querySelector('#meinverein > div').textContent : 'FEHLT');
 console.log('Tabs:', doc.querySelectorAll('#nav button').length);
 for (const b of Array.from(doc.querySelectorAll('#nav button'))) b.click();
 console.log('Tab-Wechsel ok');
 
 doc.querySelectorAll('#nav button')[0].click();
 const duell = doc.querySelector('.duell-mein');
-const clubName = doc.querySelector('.club') ? doc.querySelector('.club').textContent : '';
+const clubName = doc.getElementById('meinverein') && doc.querySelector('#meinverein > div') ? doc.querySelector('#meinverein > div').textContent : '';
 const contentTxt = doc.querySelector('#content').textContent;
 const terminOk = /Spieltermin/.test(contentTxt) && /noch 5 Tage/.test(contentTxt);
 const dateOk = /Sa, \d{2}\. Aug\. \d{4}/.test(contentTxt);
@@ -35,6 +35,10 @@ const mvOk = !!mv && mv.textContent.includes(clubName) && mv.textContent.include
 const orderOk = contentTxt.indexOf('Nächster Spieltag') < contentTxt.indexOf('Mein Verein') && contentTxt.indexOf('Mein Verein') < contentTxt.indexOf('Verein & Vorstand');
 console.log('Vereinsblock nach nächstem Spiel ok:', mvOk && orderOk ? 'ja' : 'NEIN');
 console.log('Nextmatch-Zeile entfernt ok:', !doc.getElementById('nextmatch') ? 'ja' : 'NEIN');
+const navFirst = doc.getElementById('app').firstElementChild.id === 'nav';
+const firstPanel = doc.querySelector('#content .panel h2') ? doc.querySelector('#content .panel h2').textContent : '';
+console.log('Tabs ganz oben + Nächster Spieltag direkt darunter ok:', navFirst && firstPanel === 'Nächster Spieltag' ? 'ja' : 'NEIN');
+if (!(navFirst && firstPanel === 'Nächster Spieltag')) process.exit(1);
 const content = doc.getElementById('content');
 const endbarOk = !!doc.getElementById('savebtn') && !!doc.getElementById('quitbtn') && !!(content.compareDocumentPosition(doc.getElementById('savebtn')) & doc.DOCUMENT_POSITION_FOLLOWING);
 console.log('Speichern/Karriere am Seitenende ok:', endbarOk ? 'ja' : 'NEIN');
