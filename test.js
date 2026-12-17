@@ -162,6 +162,13 @@ assert(Array.isArray(st3.shop) && st3.shop.length > 0, 'Migration: Fan-Shop-Sort
 assert(Array.isArray(st3.clubs[st3.userClub].kredite) && Array.isArray(st3.clubs[st3.userClub].festanlagen), 'Migration: Bank (Kredite, Festanlagen)');
 assert(st3.clubs[st3.userClub].budget <= FM.BUDGET_MAX, 'Migration: Budget-Deckel');
 
+// Spiel-Kalender
+assert(FM.saisonStart(2025).getDay() === 6, 'Saisonstart 2025 ist ein Samstag');
+const d1 = FM.spieltagDatum(st, 1), d2 = FM.spieltagDatum(st, 2);
+assert(d1.getDay() === 6 && d2.getDay() === 6, 'Spieltage sind Samstage');
+assert((d2 - d1) === 7 * 24 * 3600 * 1000, 'Spieltage liegen eine Woche auseinander');
+assert(d1.getMonth() === 7, 'Saisonstart im August');
+
 // Fußigkeit & Nebenrollen
 const probe = st.squadMap[st.userClub].find(p => p.pos !== 'TW');
 assert(probe.fuss && ['rechts', 'links', 'beid'].includes(probe.fuss), 'Fußigkeit gesetzt (' + probe.fuss + ')');

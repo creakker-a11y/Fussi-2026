@@ -824,6 +824,21 @@
   }
   function tagStr(st) { return 'S' + st.saison + ' · ST' + st.spieltag; }
 
+  /* ---------------- Spiel-Kalender ---------------- */
+  // Saisonstart: erster Samstag ab dem 10. August des Saisonjahres
+  function saisonStart(saison) {
+    const d = new Date(saison, 7, 10);
+    d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
+    return d;
+  }
+
+  // Datum des Spieltags n (1-basiert): Spieltage sind samstags, eine Woche auseinander
+  function spieltagDatum(st, n) {
+    const d = saisonStart(st.saison);
+    d.setDate(d.getDate() + (Math.max(0, n) - 1) * 7);
+    return d;
+  }
+
   /* ---------------- Spieltag abspielen ---------------- */
   const CUP_AT = [2, 7, 12, 17, 22, 26]; // nach diesen Ligaspieltagen
 
@@ -923,6 +938,8 @@
     return Math.max(...['BL', 'BL2', 'L3'].map(l => st.spielplan[l].length));
   }
   FM.seasonLength = seasonLength;
+  FM.saisonStart = saisonStart;
+  FM.spieltagDatum = spieltagDatum;
 
   function finances(st) {
     for (const l of ['BL', 'BL2', 'L3']) {

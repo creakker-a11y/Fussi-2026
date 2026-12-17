@@ -16,6 +16,16 @@
   const $ = html => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const eur = n => n.toLocaleString('de-DE') + ' €';
+  const WOCHENTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  const MONAT = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
+  const datumStr = d => `${WOCHENTAG[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')}. ${MONAT[d.getMonth()]} ${d.getFullYear()}`;
+  // Ingame-Kalender: Trainingswoche Mo–Fr, Spiel am Samstag. „Heute" ist der Montag der Woche des nächsten Spieltags.
+  function spielTermin(st) {
+    const spiel = FM.spieltagDatum(st, st.spieltag + 1);
+    const heute = new Date(spiel);
+    heute.setDate(heute.getDate() - 5);
+    return { heute, spiel, tageBis: 5 };
+  }
   const kurz = n => (n.length > 24 ? n.slice(0, 23) + '…' : n);
 
   function save() { try { localStorage.setItem('fm2026_save', FM.saveGame(G)); } catch (e) {} }
@@ -146,7 +156,8 @@
     const m = rows[G.spieltag].find(x => x.h === G.userClub || x.a === G.userClub);
     if (!m) return 'Spielfrei';
     const opp = G.clubs[m.h === G.userClub ? m.a : m.h];
-    return 'Nächster Gegner: ' + opp.name + (m.h === G.userClub ? ' (Heim)' : ' (Auswärts)');
+    const t2 = spielTermin(G);
+    return 'Nächster Gegner: ' + opp.name + (m.h === G.userClub ? ' (Heim)' : ' (Auswärts)') + ' · ' + datumStr(t2.spiel) + ' · noch ' + t2.tageBis + ' Tage';
   }
 
   /* ---------------- Spieltag ---------------- */
@@ -269,12 +280,23 @@
     if (m) {
       const oid = m.h === G.userClub ? m.a : m.h;
       const o = FM.teamStrength(G, oid, false);
+      const t2 = spielTermin(G);
       geg = `<div class="panel"><h2>Nächster Spieltag</h2>
-        <div style="display:flex;gap:30px;align-items:center;flex-wrap:wrap">
-          <div><b>${esc(G.clubs[G.userClub].name)}</b><br>Teamstärke ${Math.round(myTeam.mi)} / Abwehr ${Math.round(myTeam.ab)} / Sturm ${Math.round(myTeam.st)}</div>
-          <div style="font-size:22px;color:var(--muted)">vs</div>
-          <div><b>${esc(G.clubs[oid].name)}</b> ${m.h === G.userClub ? '(Gast)' : '(Heim)'}<br>Teamstärke ${Math.round(o.mi)} / Abwehr ${Math.round(o.ab)} / Sturm ${Math.round(o.st)}</div>
-        </div></div>`;
+        <div style="display:flex;gap:16px;align-items:stretch;flex-wrap:wrap">
+          <div class="duell-mein" style="flex:1;min-width:250px;padding:12px 16px;border:2px solid var(--accent);border-radius:10px;background:rgba(55,214,122,.08)">
+            <span class="badge b-auf">Mein Verein</span> <span class="badge">${m.h === G.userClub ? 'Heim' : 'Auswärts'}</span>
+            <div style="font-size:18px;font-weight:800;color:var(--accent);margin-top:4px">${esc(G.clubs[G.userClub].name)}</div>
+            <div style="color:var(--muted);font-size:13px">Teamstärke ${Math.round(myTeam.mi)} / Abwehr ${Math.round(myTeam.ab)} / Sturm ${Math.round(myTeam.st)}</div>
+          </div>
+          <div style="display:flex;align-items:center;font-size:22px;color:var(--muted)">vs</div>
+          <div class="duell-gegner" style="flex:1;min-width:250px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)">
+            <span class="badge">Gegner</span> <span class="badge">${m.h === G.userClub ? 'Gast' : 'Heim'}</span>
+            <div style="font-size:18px;font-weight:800;margin-top:4px">${esc(G.clubs[oid].name)}</div>
+            <div style="color:var(--muted);font-size:13px">Teamstärke ${Math.round(o.mi)} / Abwehr ${Math.round(o.ab)} / Sturm ${Math.round(o.st)}</div>
+          </div>
+        </div>
+        <p style="margin:12px 0 0;color:var(--muted)">📅 Spieltermin: <b style="color:var(--gold)">${datumStr(t2.spiel)}, 15:30 Uhr</b> · heute ist ${datumStr(t2.heute)} · noch <b style="color:var(--txt)">${t2.tageBis} Tage</b> bis zum Spiel</p>
+      </div>`;
     }
     const best = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a)).slice(0, 5);
     const topscorer = G.squadMap[G.userClub].slice().sort((a, b) => b.tore - a.tore).slice(0, 5);
@@ -757,9 +779,10 @@
       const mine = md.find(x => x.h === G.userClub || x.a === G.userClub);
       const played = G.ergebnisse[l][i] && G.ergebnisse[l][i].length;
       const res = played ? G.ergebnisse[l][i].find(r => r.h === mine.h && r.a === mine.a) : null;
+      const klasse = id => id === G.userClub ? ' style="color:var(--accent);font-weight:700"' : '';
       out += `<div class="resline ${mine.h === G.userClub || mine.a === G.userClub ? 'mine' : ''}" style="justify-content:space-between;border-bottom:1px solid var(--line)">
         <span class="num" style="width:40px;color:var(--muted)">${i + 1}.</span>
-        <span style="flex:1">${esc(G.clubs[mine.h].name)} — ${esc(G.clubs[mine.a].name)}</span>
+        <span style="flex:1"><span${klasse(mine.h)}>${esc(G.clubs[mine.h].name)}</span> — <span${klasse(mine.a)}>${esc(G.clubs[mine.a].name)}</span></span>
         <span class="num" style="width:60px"><b>${res ? res.toreH + ' : ' + res.toreA : played ? 'live' : '–'}</b></span>
       </div>`;
     });

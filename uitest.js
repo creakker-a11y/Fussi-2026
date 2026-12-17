@@ -22,6 +22,16 @@ console.log('Tabs:', doc.querySelectorAll('#nav button').length);
 for (const b of Array.from(doc.querySelectorAll('#nav button'))) b.click();
 console.log('Tab-Wechsel ok');
 
+doc.querySelectorAll('#nav button')[0].click();
+const duell = doc.querySelector('.duell-mein');
+const clubName = doc.querySelector('.club') ? doc.querySelector('.club').textContent : '';
+const contentTxt = doc.querySelector('#content').textContent;
+const terminOk = /Spieltermin/.test(contentTxt) && /noch 5 Tage/.test(contentTxt);
+const dateOk = /Sa, \d{2}\. Aug\. \d{4}/.test(contentTxt);
+console.log('Duell: mein Verein optisch abgehoben ok:', !!duell && duell.textContent.includes(clubName) ? 'ja' : 'NEIN');
+console.log('Spieltermin mit Datum + Countdown ok:', terminOk && dateOk ? 'ja' : 'NEIN');
+if (!(duell && duell.textContent.includes(clubName) && terminOk && dateOk)) process.exit(1);
+
 doc.querySelectorAll('#nav button')[1].click();
 const markBtn = doc.querySelector('[data-mark]');
 if (markBtn) {
