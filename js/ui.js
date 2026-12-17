@@ -10,6 +10,7 @@
   let pick = { club: null, diff: 'profi' };
   let liveQueue = [], liveRes = null, liveMin = 0, liveTimer = null, liveDone = null;
   let tabelleLiga = 'BL';
+  let transferFilter = { stMin: '', stMax: '', abMin: '', abMax: '' };
   const attrOffen = new Set();
   const markierungen = {};
 
@@ -703,17 +704,29 @@
       .map(e => ({ e, p: e.clubId != null ? G.squadMap[e.clubId].find(x => x.id === e.pid) : G.freie.find(x => x.id === e.pid) }))
       .filter(x => x.p)
       .sort((a, b) => (b.p.marktwert - a.p.marktwert));
+    const imBand = (v, min, max) => (min === '' || v >= min) && (max === '' || v <= max);
+    const gesamt = markt.length;
+    const gefiltert = markt.filter(({ e, p }) =>
+      imBand(FM.ovr(p), transferFilter.stMin === '' ? '' : Number(transferFilter.stMin), transferFilter.stMax === '' ? '' : Number(transferFilter.stMax)) &&
+      imBand(e.preis || 0, transferFilter.abMin === '' ? '' : Math.round(Number(transferFilter.abMin) * 1e6), transferFilter.abMax === '' ? '' : Math.round(Number(transferFilter.abMax) * 1e6)));
     el.innerHTML = `<div class="panel"><h2>Transfermarkt</h2>
       <p style="margin-bottom:10px">Transferbudget: <b style="color:var(--gold)">${eur(c.budget)}</b> (max. 30 Mio. €) · Wechselperiode: ganzjährig (Wintertransfer-Stopp ab Spieltag 30)</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <b>Filter:</b>
+        <label style="display:flex;gap:4px;align-items:center">Stärke <input id="tfstmin" type="number" min="1" max="99" placeholder="ab" value="${transferFilter.stMin}" style="width:64px"> – <input id="tfstmax" type="number" min="1" max="99" placeholder="bis" value="${transferFilter.stMax}" style="width:64px"></label>
+        <label style="display:flex;gap:4px;align-items:center">Ablöse <input id="tfabmin" type="number" min="0" step="0.5" placeholder="ab" value="${transferFilter.abMin}" style="width:76px"> – <input id="tfabmax" type="number" min="0" step="0.5" placeholder="bis" value="${transferFilter.abMax}" style="width:76px"> Mio. €</label>
+        <button id="tfreset">Zurücksetzen</button>
+        <span style="color:var(--muted)">${gefiltert.length} von ${gesamt} Spielern</span>
+      </div>
       <div class="tab-wrap"><table>
         <tr><th>Name</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Potenzial</th><th>Verein</th><th class="num">Ablöse</th><th class="num">Gehalt/Wo</th><th></th></tr>
-        ${markt.map(({ e, p }) => {
+        ${gefiltert.map(({ e, p }) => {
           const tooYoung = G.spieltag >= 30 && e.clubId != null;
           return `<tr><td><b>${esc(p.name)}</b> ${statusBadge(p)}</td><td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td><td class="num">${Math.round(p.talent)}</td>
             <td>${e.clubId != null ? esc(G.clubs[e.clubId].kurz) : '<span class="badge b-elo">ablösefrei</span>'}</td>
             <td class="num">${e.preis ? eur(e.preis) : '—'}</td><td class="num">${eur(p.gehalt)}</td>
             <td>${tooYoung ? '<i>winter</i>' : `<button class="primary" data-buy="${e.pid}">Kaufen</button>`}</td></tr>`;
-        }).join('') || '<tr><td colspan="9"><i>Der Markt ist leer.</i></td></tr>'}
+        }).join('') || `<tr><td colspan="9"><i>${gesamt ? 'Kein Spieler entspricht dem Filter.' : 'Der Markt ist leer.'}</i></td></tr>`}
       </table></div></div>`;
     el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
       const entry = G.transfermarkt.find(e => e.pid === Number(b.dataset.buy));
@@ -723,6 +736,16 @@
       alert(r.msg);
       render();
     });
+    const bindF = id => {
+      const inp = document.getElementById(id);
+      if (inp) inp.onchange = () => {
+        transferFilter = { stMin: document.getElementById('tfstmin').value, stMax: document.getElementById('tfstmax').value, abMin: document.getElementById('tfabmin').value, abMax: document.getElementById('tfabmax').value };
+        renderTab();
+      };
+    };
+    ['tfstmin', 'tfstmax', 'tfabmin', 'tfabmax'].forEach(bindF);
+    const rf = document.getElementById('tfreset');
+    if (rf) rf.onclick = () => { transferFilter = { stMin: '', stMax: '', abMin: '', abMax: '' }; renderTab(); };
   }
 
   function tabTabelle(el) {

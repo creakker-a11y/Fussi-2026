@@ -162,6 +162,20 @@ console.log('6 Spieltage quicksim ok');
 const activeTab = doc.querySelector('#nav button.active');
 console.log('Aktiver Tab nach Spieltag (sollte Aufstellung sein):', activeTab ? activeTab.textContent : '?');
 
+const tmTab = Array.from(doc.querySelectorAll('#nav button')).find(b => b.textContent === 'Transfermarkt');
+if (tmTab) {
+  tmTab.click();
+  const alle = Array.from(doc.querySelectorAll('[data-buy]')).length;
+  const stmin = doc.getElementById('tfstmin');
+  stmin.value = '99'; stmin.onchange();
+  const gefiltert = Array.from(doc.querySelectorAll('[data-buy]')).length;
+  console.log('Transfermarkt-Filter ok:', gefiltert <= alle && doc.getElementById('tfstmin').value === '99' ? 'ja' : 'NEIN', '(' + alle + ' -> ' + gefiltert + ')');
+  doc.getElementById('tfreset').click();
+  const zurueck = Array.from(doc.querySelectorAll('[data-buy]')).length;
+  console.log('Transfermarkt-Filter-Reset ok:', zurueck === alle ? 'ja' : 'NEIN');
+  Array.from(doc.querySelectorAll('#nav button')).find(b => b.textContent === 'Übersicht').click();
+}
+
 const fsTab = Array.from(doc.querySelectorAll('#nav button')).find(b => b.textContent === 'Fan Shop');
 if (fsTab) {
   fsTab.click();
