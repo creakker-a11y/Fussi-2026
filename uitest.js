@@ -30,7 +30,15 @@ const terminOk = /Spieltermin/.test(contentTxt) && /noch 5 Tage/.test(contentTxt
 const dateOk = /Sa, \d{2}\. Aug\. \d{4}/.test(contentTxt);
 console.log('Duell: mein Verein optisch abgehoben ok:', !!duell && duell.textContent.includes(clubName) ? 'ja' : 'NEIN');
 console.log('Spieltermin mit Datum + Countdown ok:', terminOk && dateOk ? 'ja' : 'NEIN');
-if (!(duell && duell.textContent.includes(clubName) && terminOk && dateOk)) process.exit(1);
+const nurHeimGast = !/Mein Verein|Gegner/.test(duell ? duell.textContent : '') && /Heim|Gast/.test(duell ? duell.textContent : '');
+console.log('Nur Heim/Gast-Angabe ok:', nurHeimGast ? 'ja' : 'NEIN');
+const mv = doc.getElementById('meinverein');
+const mvOk = !!mv && mv.textContent.includes(clubName) && mv.textContent.includes('Konto') && mv.textContent.includes('Transferbudget');
+const orderOk = contentTxt.indexOf('Nächster Spieltag') < contentTxt.indexOf('Mein Verein') && contentTxt.indexOf('Mein Verein') < contentTxt.indexOf('Verein & Vorstand');
+console.log('Vereins-Budgetblock nach Nächstes Spiel ok:', mvOk && orderOk ? 'ja' : 'NEIN');
+const nextTxt = doc.getElementById('nextmatch') ? doc.getElementById('nextmatch').textContent : '';
+console.log('Matchday-Leiste nur Heim/Gast ok:', /Nächstes Spiel: (Heim|Gast)/.test(nextTxt) ? 'ja' : 'NEIN');
+if (!(duell && duell.textContent.includes(clubName) && terminOk && dateOk && nurHeimGast && mvOk && orderOk)) process.exit(1);
 
 doc.querySelectorAll('#nav button')[1].click();
 const markBtn = doc.querySelector('[data-mark]');

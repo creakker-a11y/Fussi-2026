@@ -155,9 +155,8 @@
     if (G.spieltag >= rows.length) return 'Saison beendet';
     const m = rows[G.spieltag].find(x => x.h === G.userClub || x.a === G.userClub);
     if (!m) return 'Spielfrei';
-    const opp = G.clubs[m.h === G.userClub ? m.a : m.h];
     const t2 = spielTermin(G);
-    return 'Nächster Gegner: ' + opp.name + (m.h === G.userClub ? ' (Heim)' : ' (Auswärts)') + ' · ' + datumStr(t2.spiel) + ' · noch ' + t2.tageBis + ' Tage';
+    return 'Nächstes Spiel: ' + (m.h === G.userClub ? 'Heim' : 'Gast') + ' · ' + datumStr(t2.spiel) + ' · noch ' + t2.tageBis + ' Tage';
   }
 
   /* ---------------- Spieltag ---------------- */
@@ -270,7 +269,8 @@
   }
 
   function tabDashboard(el) {
-    const l = G.clubs[G.userClub].liga;
+    const c = G.clubs[G.userClub];
+    const l = c.liga;
     const t = G.tabellen[l] || FM.computeTable(G, l);
     const rank = t.findIndex(x => x.id === G.userClub) + 1;
     const rows = G.spielplan[l];
@@ -284,13 +284,13 @@
       geg = `<div class="panel"><h2>Nächster Spieltag</h2>
         <div style="display:flex;gap:16px;align-items:stretch;flex-wrap:wrap">
           <div class="duell-mein" style="flex:1;min-width:250px;padding:12px 16px;border:2px solid var(--accent);border-radius:10px;background:rgba(55,214,122,.08)">
-            <span class="badge b-auf">Mein Verein</span> <span class="badge">${m.h === G.userClub ? 'Heim' : 'Auswärts'}</span>
+            <span class="badge b-auf">${m.h === G.userClub ? 'Heim' : 'Gast'}</span>
             <div style="font-size:18px;font-weight:800;color:var(--accent);margin-top:4px">${esc(G.clubs[G.userClub].name)}</div>
             <div style="color:var(--muted);font-size:13px">Teamstärke ${Math.round(myTeam.mi)} / Abwehr ${Math.round(myTeam.ab)} / Sturm ${Math.round(myTeam.st)}</div>
           </div>
           <div style="display:flex;align-items:center;font-size:22px;color:var(--muted)">vs</div>
           <div class="duell-gegner" style="flex:1;min-width:250px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)">
-            <span class="badge">Gegner</span> <span class="badge">${m.h === G.userClub ? 'Gast' : 'Heim'}</span>
+            <span class="badge">${m.h === G.userClub ? 'Gast' : 'Heim'}</span>
             <div style="font-size:18px;font-weight:800;margin-top:4px">${esc(G.clubs[oid].name)}</div>
             <div style="color:var(--muted);font-size:13px">Teamstärke ${Math.round(o.mi)} / Abwehr ${Math.round(o.ab)} / Sturm ${Math.round(o.st)}</div>
           </div>
@@ -298,10 +298,18 @@
         <p style="margin:12px 0 0;color:var(--muted)">📅 Spieltermin: <b style="color:var(--gold)">${datumStr(t2.spiel)}, 15:30 Uhr</b> · heute ist ${datumStr(t2.heute)} · noch <b style="color:var(--txt)">${t2.tageBis} Tage</b> bis zum Spiel</p>
       </div>`;
     }
+    const meinVerein = `<div class="panel" id="meinverein"><h2>Mein Verein</h2>
+      <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+        <div style="font-size:24px;font-weight:800;color:var(--accent2)">${esc(c.name)}</div>
+        <div class="finbox"><div class="l">Konto</div><div class="v money">${eur(c.geld)}</div><div class="s">Vereinskonto</div></div>
+        <div class="finbox"><div class="l">Transferbudget</div><div class="v money">${eur(c.budget)}</div><div class="s">max. 30 Mio. €</div></div>
+      </div>
+    </div>`;
     const best = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a)).slice(0, 5);
     const topscorer = G.squadMap[G.userClub].slice().sort((a, b) => b.tore - a.tore).slice(0, 5);
     el.innerHTML = `
       ${geg}
+      ${meinVerein}
       <div class="grid2">
         <div class="panel"><h2>Verein &amp; Vorstand</h2>
           <table>
