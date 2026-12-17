@@ -30,7 +30,15 @@ const terminOk = /Spieltermin/.test(contentTxt) && /noch 5 Tage/.test(contentTxt
 const dateOk = /Sa, \d{2}\. Aug\. \d{4}/.test(contentTxt);
 console.log('Duell: mein Verein optisch abgehoben ok:', !!duell && duell.textContent.includes(clubName) ? 'ja' : 'NEIN');
 console.log('Spieltermin mit Datum + Countdown ok:', terminOk && dateOk ? 'ja' : 'NEIN');
-if (!(duell && duell.textContent.includes(clubName) && terminOk && dateOk)) process.exit(1);
+const mv = doc.getElementById('meinverein');
+const mvOk = !!mv && mv.textContent.includes(clubName) && mv.textContent.includes('Konto') && mv.textContent.includes('Transferbudget') && mv.textContent.includes('Vertrauen');
+const orderOk = contentTxt.indexOf('Nächster Spieltag') < contentTxt.indexOf('Mein Verein') && contentTxt.indexOf('Mein Verein') < contentTxt.indexOf('Verein & Vorstand');
+console.log('Vereinsblock nach nächstem Spiel ok:', mvOk && orderOk ? 'ja' : 'NEIN');
+console.log('Nextmatch-Zeile entfernt ok:', !doc.getElementById('nextmatch') ? 'ja' : 'NEIN');
+const content = doc.getElementById('content');
+const endbarOk = !!doc.getElementById('savebtn') && !!doc.getElementById('quitbtn') && !!(content.compareDocumentPosition(doc.getElementById('savebtn')) & doc.DOCUMENT_POSITION_FOLLOWING);
+console.log('Speichern/Karriere am Seitenende ok:', endbarOk ? 'ja' : 'NEIN');
+if (!(duell && duell.textContent.includes(clubName) && terminOk && dateOk && mvOk && orderOk && endbarOk)) process.exit(1);
 
 doc.querySelectorAll('#nav button')[1].click();
 const markBtn = doc.querySelector('[data-mark]');

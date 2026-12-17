@@ -108,13 +108,14 @@
       <div class="matchday-bar">
         <button class="primary" id="playmd">▶ Spieltag spielen</button>
         <button id="quickmd">⏩ Schnellsimulation</button>
-        <span class="next" id="nextmatch"></span>
-        <span style="margin-left:auto"></span>
-        <button id="savebtn">💾 Speichern</button>
-        <button class="danger" id="quitbtn">Karriere beenden</button>
+        <span class="next" id="flashmsg"></span>
       </div>
       <div class="nav" id="nav"></div>
       <div id="content"></div>
+      <div class="endbar">
+        <button id="savebtn">💾 Speichern</button>
+        <button class="danger" id="quitbtn">Karriere beenden</button>
+      </div>
       <footer>Fußballmanager 2026 — Offline-Einzelspieler. Spielstand wird automatisch lokal gespeichert.</footer>`;
     const nav = document.getElementById('nav');
     TABS.forEach(([id, label]) => {
@@ -130,14 +131,13 @@
         localStorage.removeItem('fm2026_save'); G = null; renderStart();
       }
     };
-    document.getElementById('nextmatch').textContent = naechstesSpielText();
     document.getElementById('playmd').onclick = () => playMD(false);
     document.getElementById('quickmd').onclick = () => playMD(true);
     renderTab();
   }
 
   function flash(text) {
-    const n = document.querySelector('#nextmatch');
+    const n = document.querySelector('#flashmsg');
     if (n) n.textContent = text;
     setTimeout(render, 900);
   }
@@ -147,17 +147,6 @@
     if (!t || !t.length) return '–';
     const r = t.findIndex(x => x.id === G.userClub) + 1;
     return r > 0 ? r : '–';
-  }
-
-  function naechstesSpielText() {
-    const l = G.clubs[G.userClub].liga;
-    const rows = G.spielplan[l];
-    if (G.spieltag >= rows.length) return 'Saison beendet';
-    const m = rows[G.spieltag].find(x => x.h === G.userClub || x.a === G.userClub);
-    if (!m) return 'Spielfrei';
-    const opp = G.clubs[m.h === G.userClub ? m.a : m.h];
-    const t2 = spielTermin(G);
-    return 'Nächster Gegner: ' + opp.name + (m.h === G.userClub ? ' (Heim)' : ' (Auswärts)') + ' · ' + datumStr(t2.spiel) + ' · noch ' + t2.tageBis + ' Tage';
   }
 
   /* ---------------- Spieltag ---------------- */
@@ -270,7 +259,8 @@
   }
 
   function tabDashboard(el) {
-    const l = G.clubs[G.userClub].liga;
+    const c = G.clubs[G.userClub];
+    const l = c.liga;
     const t = G.tabellen[l] || FM.computeTable(G, l);
     const rank = t.findIndex(x => x.id === G.userClub) + 1;
     const rows = G.spielplan[l];
@@ -300,8 +290,19 @@
     }
     const best = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a)).slice(0, 5);
     const topscorer = G.squadMap[G.userClub].slice().sort((a, b) => b.tore - a.tore).slice(0, 5);
+    const meinVerein = `<div class="panel mein-verein-panel" id="meinverein"><h2>Mein Verein</h2>
+      <div style="font-size:22px;font-weight:800;color:var(--accent2)">${esc(c.name)}</div>
+      <div style="color:var(--muted);font-size:13px;margin-bottom:10px">${esc(FM.LIGEN[c.liga].name)} · Saison ${G.saison}/${String(G.saison + 1).slice(2)} · Spieltag ${Math.min(G.spieltag + 1, rows.length)} von ${rows.length}</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div class="kpi"><div class="l">Konto</div><div class="v money">${eur(c.geld)}</div></div>
+        <div class="kpi"><div class="l">Transferbudget</div><div class="v money">${eur(c.budget)}</div></div>
+        <div class="kpi"><div class="l">Platz / Ziel</div><div class="v">${aktPlatz()} / ${G.board.ziel}</div></div>
+        <div class="kpi"><div class="l">Vertrauen</div><div class="v ${G.board.vertrauen > 40 ? 'ok' : 'bad'}">${G.board.vertrauen}%</div></div>
+      </div>
+    </div>`;
     el.innerHTML = `
       ${geg}
+      ${meinVerein}
       <div class="grid2">
         <div class="panel"><h2>Verein &amp; Vorstand</h2>
           <table>
