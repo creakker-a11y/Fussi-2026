@@ -165,6 +165,7 @@ tr.hl td { background: rgba(55, 214, 122, .1); }
 .mdot-rot { color: #e53935; }
 .pitch { background: linear-gradient(90deg, #102517 0%, #16321f 55%, #102517 100%); border: 1px solid #2a4a34; border-radius: 12px; padding: 16px; display: flex; flex-direction: row; gap: 12px; }
 .pitch-col { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pitch-rows { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; }
 .pitch-col .cl { text-align: center; font-size: 11px; letter-spacing: 1.5px; color: rgba(232, 237, 246, .5); text-transform: uppercase; margin-bottom: 2px; }
 .pitch-card { position: relative; background: rgba(27, 37, 55, .93); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; text-align: center; cursor: pointer; min-width: 0; transition: border-color .12s; }
 .pitch-card:hover { border-color: var(--accent2); }

@@ -395,7 +395,7 @@
       </div>
       <h3>Startelf auf einen Blick</h3>
       <div class="pitch">
-        ${pitchSpalten.map(([name, sl]) => `<div class="pitch-col"><div class="cl">${name}</div>${sl.map(pitchCard).join('')}</div>`).join('')}
+        ${pitchSpalten.map(([name, sl]) => `<div class="pitch-col"><div class="cl">${name}</div><div class="pitch-rows">${sl.map(pitchCard).join('')}</div></div>`).join('')}
       </div>
       <h3 style="margin-top:14px">Weiterer Kader (${bank.length} Spieler)</h3>
       <div class="tab-wrap"><table>
