@@ -32,8 +32,12 @@ console.log('Duell: mein Verein optisch abgehoben ok:', !!duell && duell.textCon
 console.log('Spieltermin mit Datum + Countdown ok:', terminOk && dateOk ? 'ja' : 'NEIN');
 const mv = doc.getElementById('meinverein');
 const mvOk = !!mv && mv.textContent.includes(clubName) && mv.textContent.includes('Konto') && mv.textContent.includes('Transferbudget') && mv.textContent.includes('Vertrauen');
-const orderOk = contentTxt.indexOf('Nächster Spieltag') < contentTxt.indexOf('Mein Verein') && contentTxt.indexOf('Mein Verein') < contentTxt.indexOf('Verein & Vorstand');
+const orderOk = contentTxt.indexOf('Nächster Spieltag') < contentTxt.indexOf('Mein Verein') && contentTxt.indexOf('Mein Verein') < contentTxt.indexOf('Nachrichten') && contentTxt.indexOf('Nachrichten') < contentTxt.indexOf('Verein & Vorstand');
+const newsFirst = doc.querySelector('#content .grid2 .panel h2').textContent === 'Nachrichten';
+const noBesteImDash = !contentTxt.includes('Beste Spieler') && !contentTxt.includes('Interne Torschützen');
 console.log('Vereinsblock nach nächstem Spiel ok:', mvOk && orderOk ? 'ja' : 'NEIN');
+console.log('Nachrichten an zweiter Stelle ok:', orderOk && newsFirst ? 'ja' : 'NEIN');
+console.log('Beste Spieler/Torschützen nicht im Dashboard ok:', noBesteImDash ? 'ja' : 'NEIN');
 console.log('Nextmatch-Zeile entfernt ok:', !doc.getElementById('nextmatch') ? 'ja' : 'NEIN');
 const navFirst = doc.getElementById('app').firstElementChild.id === 'nav';
 const firstPanel = doc.querySelector('#content .panel h2') ? doc.querySelector('#content .panel h2').textContent : '';

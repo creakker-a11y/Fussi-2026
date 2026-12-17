@@ -275,8 +275,6 @@
         <p style="margin:12px 0 0;color:var(--muted)">📅 Spieltermin: <b style="color:var(--gold)">${datumStr(t2.spiel)}, 15:30 Uhr</b> · heute ist ${datumStr(t2.heute)} · noch <b style="color:var(--txt)">${t2.tageBis} Tage</b> bis zum Spiel</p>
       </div>`;
     }
-    const best = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a)).slice(0, 5);
-    const topscorer = G.squadMap[G.userClub].slice().sort((a, b) => b.tore - a.tore).slice(0, 5);
     const meinVerein = `<div class="panel mein-verein-panel" id="meinverein"><h2>Mein Verein</h2>
       <div style="font-size:22px;font-weight:800;color:var(--accent2)">${esc(c.name)}</div>
       <div style="color:var(--muted);font-size:13px;margin-bottom:10px">${esc(FM.LIGEN[c.liga].name)} · Saison ${G.saison}/${String(G.saison + 1).slice(2)} · Spieltag ${Math.min(G.spieltag + 1, rows.length)} von ${rows.length}</div>
@@ -291,6 +289,11 @@
       ${geg}
       ${meinVerein}
       <div class="grid2">
+        <div class="panel"><h2>Nachrichten</h2>
+          <div style="max-height:260px;overflow-y:auto">
+            ${G.nachrichten.slice(0, 12).map(n => `<div class="msg ${n.typ}">${esc(n.text)}<br><span class="d">${esc(n.tag)}</span></div>`).join('') || '<i>Keine Nachrichten.</i>'}
+          </div>
+        </div>
         <div class="panel"><h2>Verein &amp; Vorstand</h2>
           <table>
             <tr><td>Liga</td><td>${esc(FM.LIGEN[l].name)}</td></tr>
@@ -301,19 +304,6 @@
             <tr><td>Stadion</td><td>${G.clubs[G.userClub].kapazitaet.toLocaleString('de-DE')} Plätze</td></tr>
           </table>
         </div>
-        <div class="panel"><h2>Nachrichten</h2>
-          <div style="max-height:260px;overflow-y:auto">
-            ${G.nachrichten.slice(0, 12).map(n => `<div class="msg ${n.typ}">${esc(n.text)}<br><span class="d">${esc(n.tag)}</span></div>`).join('') || '<i>Keine Nachrichten.</i>'}
-          </div>
-        </div>
-      </div>
-      <div class="grid2">
-        <div class="panel"><h2>Beste Spieler</h2><table>
-          ${best.map(p => `<tr><td>${esc(p.name)}</td><td>${p.pos}</td><td class="num"><b>${FM.ovr(p)}</b></td></tr>`).join('')}
-        </table></div>
-        <div class="panel"><h2>Interne Torschützen</h2><table>
-          ${topscorer.map(p => `<tr><td>${esc(p.name)}</td><td class="num">${p.tore} Tore / ${p.assists} Assists</td></tr>`).join('')}
-        </table></div>
       </div>`;
   }
 
@@ -797,6 +787,8 @@
     const l = G.clubs[G.userClub].liga;
     const tj = FM.torjaeger(G, l, 15);
     const sq = G.squadMap[G.userClub].slice().sort((a, b) => b.tore - a.tore || b.assists - a.assists);
+    const best = G.squadMap[G.userClub].slice().sort((a, b) => FM.ovr(b) - FM.ovr(a)).slice(0, 5);
+    const topscorer = G.squadMap[G.userClub].slice().sort((a, b) => b.tore - a.tore).slice(0, 5);
     el.innerHTML = `<div class="grid2">
       <div class="panel"><h2>Torjäger ${esc(FM.LIGEN[l].name)}</h2><table>
         <tr><th>#</th><th>Spieler</th><th>Verein</th><th class="num">Tore</th><th class="num">Vorl.</th></tr>
@@ -805,7 +797,15 @@
       <div class="panel"><h2>Deine Zahlen</h2><table>
         <tr><th>Spieler</th><th class="num">Spiele</th><th class="num">Tore</th><th class="num">Vorl.</th><th class="num">Form</th></tr>
         ${sq.slice(0, 15).map(p => `<tr><td>${esc(p.name)}</td><td class="num">${p.spiele}</td><td class="num">${p.tore}</td><td class="num">${p.assists}</td><td class="num">${formBar(p.form)}</td></tr>`).join('')}
-      </table></div></div>`;
+      </table></div></div>
+      <div class="grid2">
+        <div class="panel"><h2>Beste Spieler</h2><table>
+          ${best.map(p => `<tr><td>${esc(p.name)}</td><td>${p.pos}</td><td class="num"><b>${FM.ovr(p)}</b></td></tr>`).join('')}
+        </table></div>
+        <div class="panel"><h2>Interne Torschützen</h2><table>
+          ${topscorer.map(p => `<tr><td>${esc(p.name)}</td><td class="num">${p.tore} Tore / ${p.assists} Assists</td></tr>`).join('')}
+        </table></div>
+      </div>`;
   }
 
   function tabFinanzen(el) {
