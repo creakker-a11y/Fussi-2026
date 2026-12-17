@@ -709,7 +709,7 @@
         <tr><th>Name</th><th>Pos</th><th class="num">Alter</th><th class="num">Stärke</th><th class="num">Potenzial</th><th>Verein</th><th class="num">Ablöse</th><th class="num">Gehalt/Wo</th><th></th></tr>
         ${markt.map(({ e, p }) => {
           const tooYoung = G.spieltag >= 30 && e.clubId != null;
-          return `<tr><td><b>${esc(p.name)}</b> ${statusBadge(p)}</td><td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td><td class="num">${p.talent}</td>
+          return `<tr><td><b>${esc(p.name)}</b> ${statusBadge(p)}</td><td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td><td class="num">${Math.round(p.talent)}</td>
             <td>${e.clubId != null ? esc(G.clubs[e.clubId].kurz) : '<span class="badge b-elo">ablösefrei</span>'}</td>
             <td class="num">${e.preis ? eur(e.preis) : '—'}</td><td class="num">${eur(p.gehalt)}</td>
             <td>${tooYoung ? '<i>winter</i>' : `<button class="primary" data-buy="${e.pid}">Kaufen</button>`}</td></tr>`;

@@ -78,7 +78,7 @@
   function genPlayer(rng, targetOvr, pos, minAge, maxAge) {
     const alter = rint(rng, minAge, maxAge);
     const attrs = {};
-    const t = clamp(gauss(rng, targetOvr, 5), 30, 97);
+    const t = Math.round(clamp(gauss(rng, targetOvr, 5), 30, 97));
     for (const a of D.ATTR) {
       if (a === 'torwart') { attrs[a] = pos === 'TW' ? clamp(Math.round(t + gauss(rng, 0, 3)), 20, 99) : rint(rng, 5, 25); continue; }
       attrs[a] = clamp(Math.round(t + gauss(rng, 0, 7)), 20, 99);
@@ -1150,8 +1150,9 @@
       p.fuss = p.fuss || fussAuswahl(r);
       p.neben = Array.isArray(p.neben) ? p.neben : genNeben(r, p.pos, ovr(p), p.fuss);
     };
-    for (const id of Object.keys(st.squadMap || {})) st.squadMap[id].forEach(fussMig);
-    (st.freie || []).forEach(fussMig);
+    const talentRund = p => { if (typeof p.talent === 'number') p.talent = Math.round(p.talent); };
+    for (const id of Object.keys(st.squadMap || {})) st.squadMap[id].forEach(p => { fussMig(p); talentRund(p); });
+    (st.freie || []).forEach(p => { fussMig(p); talentRund(p); });
     st.version = 5;
   }
 
