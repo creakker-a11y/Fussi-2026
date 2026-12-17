@@ -55,11 +55,10 @@ tr:hover td { background: rgba(77, 163, 255, .06); }
 @media (max-width: 900px) {
   .grid2, .grid3 { grid-template-columns: 1fr; }
   #app { display: flex; flex-direction: column; }
-  /* Mobil: Tabs ganz oben (fixiert beim Scrollen), dann Spieltag-Leiste; Vereinsdaten im Dashboard unter dem nächsten Spiel */
+  /* Mobil: Tabs ganz oben (fixiert beim Scrollen), dann Spieltag-Leiste; Vereins-Kopfzeile ausgeblendet (Daten stehen im Dashboard) */
   .nav { order: -3; position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 8px 0; overflow-x: auto; flex-wrap: nowrap; }
   .matchday-bar { order: -1; }
   .topbar { display: none; }
-  .mein-verein-panel { display: block; }
 }
 
 .topbar {
@@ -123,8 +122,6 @@ tr:hover td { background: rgba(77, 163, 255, .06); }
 .matchday-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .matchday-bar .next { color: var(--muted); }
 .endbar { display: flex; gap: 12px; justify-content: center; margin: 20px 0 8px; }
-/* Mein-Verein-Block nur auf Mobilgeräten sichtbar (Desktop: Kopfzeile oben) */
-.mein-verein-panel { display: none; }
 
 .modal-bg {
   position: fixed; inset: 0; background: rgba(5, 10, 20, .8);
