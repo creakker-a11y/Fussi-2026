@@ -83,7 +83,7 @@
   /* ---------------- Hauptgerüst ---------------- */
   const TABS = [
     ['dashboard', 'Übersicht'], ['kader', 'Aufstellung'], ['taktik', 'Training'],
-    ['anlagen', 'Anlagen & Büro'], ['fanshop', 'Fan Shop'], ['transfer', 'Transfermarkt'], ['tabelle', 'Tabellen'], ['spielplan', 'Spielplan'],
+    ['anlagen', 'Büro'], ['fanshop', 'Fan Shop'], ['transfer', 'Transfermarkt'], ['tabelle', 'Tabellen'], ['spielplan', 'Spielplan'],
     ['pokal', 'Pokal'], ['statistik', 'Statistik'], ['finanzen', 'Finanzen']
   ];
 
