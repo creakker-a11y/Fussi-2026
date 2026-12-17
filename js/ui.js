@@ -261,7 +261,7 @@
       geg = `<div class="panel"><h2>Nächster Spieltag</h2>
         <div style="display:flex;gap:16px;align-items:stretch;flex-wrap:wrap">
           <div class="duell-mein" style="flex:1;min-width:250px;padding:12px 16px;border:2px solid var(--accent);border-radius:10px;background:rgba(55,214,122,.08)">
-            <span class="badge b-auf">Mein Verein</span> <span class="badge">${m.h === G.userClub ? 'Heim' : 'Auswärts'}</span>
+            <span class="badge">${m.h === G.userClub ? 'Heim' : 'Auswärts'}</span>
             <div style="font-size:18px;font-weight:800;color:var(--accent);margin-top:4px">${esc(G.clubs[G.userClub].name)}</div>
             <div style="color:var(--muted);font-size:13px">Teamstärke ${Math.round(myTeam.mi)} / Abwehr ${Math.round(myTeam.ab)} / Sturm ${Math.round(myTeam.st)}</div>
           </div>
