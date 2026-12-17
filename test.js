@@ -218,17 +218,22 @@ assert(FM.computeTable(st, 'BL').every(t => t.sp === Math.min(12, st.spielplan.B
 const tj = FM.torjaeger(st, 'BL', 5);
 console.log('Torjäger BL:', tj.map(x => x.p.name + ' ' + x.p.tore).join(', '));
 
-// Fan Shop: Maximal 10 Artikel, Preis steuert Absatz, Einnahmen aufs Vereinskonto
+// Fan Shop: Maximal 10 Artikel, Marge-Modell: Gewinn maximal bei 300 % Marge (4 × Einkaufspreis)
 assert(Array.isArray(st.shop) && st.shop.length > 0, 'Fan-Shop-Sortiment vorhanden');
 assert(FM.SHOP_MAX === 10, 'SHOP_MAX = 10');
-while (st.shop.length < FM.SHOP_MAX) st.shop.push({ name: 'Artikel ' + (st.shop.length + 1), preis: 15 });
+while (st.shop.length < FM.SHOP_MAX) st.shop.push({ name: 'Artikel ' + (st.shop.length + 1), ek: 4, preis: 16 });
 assert(st.shop.length === 10, '10 Artikel möglich');
-st.shop[0].preis = 60;
-const m60 = FM.shopEinnahmen(st, st.clubs[st.userClub]);
-st.shop[0].preis = 20;
-const m20 = FM.shopEinnahmen(st, st.clubs[st.userClub]);
-assert(m20 > m60, 'Günstigerer Artikel verkauft sich besser: ' + m20 + ' > ' + m60);
-st.shop[0].preis = 60;
+const t = st.shop[0]; // Heimtrikot: EK 15 €, Idealpreis 60 € (300 % Marge)
+const gewinnBei = preis => { t.preis = preis; return FM.shopEinnahmen(st, st.clubs[st.userClub]); };
+const gIdeal = gewinnBei(60), gTeuer = gewinnBei(120), gDampfer = gewinnBei(75);
+assert(gIdeal > gTeuer, '300 % Marge schlägt überteuert (120 €): ' + gIdeal + ' > ' + gTeuer);
+assert(gIdeal > gDampfer, '300 % Marge schlägt 400 % Marge (75 €): ' + gIdeal + ' > ' + gDampfer);
+const st1 = JSON.parse(JSON.stringify(st));
+st1.shop = [{ name: 'Heimtrikot', ek: 15, preis: 12 }];
+const dumpSolo = FM.shopEinnahmen(st1, st1.clubs[st1.userClub]);
+assert(dumpSolo < 0, 'Verkaufspreis unter Einkaufspreis = Verlust: ' + dumpSolo);
+assert(FM.shopEk({ name: 'Heimtrikot' }) === 15, 'Einkaufspreis Heimtrikot = 15 €');
+gewinnBei(60);
 const geldVorher = st.clubs[st.userClub].geld;
 st.clubs[st.userClub]._letzteWoche = null;
 FM.playMatchday(st);

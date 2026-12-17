@@ -648,23 +648,31 @@
     const lvl = c.infra.fanshop;
     const lw = c._letzteWoche || {};
     const menge = a => {
-      const basis = FM.SHOP_ARTIKEL.find(x => x.name === a.name);
-      const bp = basis ? basis.preis : a.preis;
-      const faktor = Math.pow(bp / Math.max(1, a.preis), 1.4);
+      const ek = FM.shopEk(a);
+      const ideal = 4 * ek;
+      const faktor = Math.pow(ideal / Math.max(1, a.preis), 4 / 3);
       return Math.min(2500, Math.round(c.fans * 1.5 * lvl * faktor));
+    };
+    const margeTxt = a => {
+      const ek = FM.shopEk(a);
+      const m = Math.round((a.preis - ek) / ek * 100);
+      const cls = m < 0 ? 'bad' : (m >= 300 ? 'ok' : '');
+      return `<span class="${cls}">${m} %${m >= 300 ? ' ✓' : ''}</span>`;
     };
     const rest = FM.SHOP_ARTIKEL.filter(a => !G.shop.some(x => x.name === a.name));
     el.innerHTML = `<div class="panel"><h2>Fan Shop</h2>
-      <p style="margin-bottom:10px;color:var(--muted)">Bestimme Sortiment und Preise deiner Merchandising-Artikel (maximal ${FM.SHOP_MAX}). Die Erlöse fließen wöchentlich aufs Vereinskonto. Hohe Preise bremsen den Absatz, günstige Artikel verkaufen sich besser. Fans: <b>${c.fans}/100</b> · Shop-Stufe: <b>${lvl}/5</b></p>
+      <p style="margin-bottom:10px;color:var(--muted)">Bestimme Sortiment und Preise deiner Merchandising-Artikel (maximal ${FM.SHOP_MAX}). Jeder Artikel hat einen <b>Einkaufspreis</b> — dein Gewinn pro Stück ist Verkaufspreis minus Einkauf. Der Absatz reagiert auf den Preis: <b>ca. 300 % Marge (4 × Einkauf)</b> bringt den größten Gewinn, darunter steigt der Absatz leicht, darunter sinkt er stark — und unter dem Einkaufspreis machst du Verlust. Fans: <b>${c.fans}/100</b> · Shop-Stufe: <b>${lvl}/5</b></p>
       <div class="tab-wrap"><table>
-        <tr><th>Artikel</th><th class="num">Preis (€)</th><th class="num">Absatz / Woche</th><th class="num">Erlös / Woche</th><th></th></tr>
-        ${G.shop.map((a, i) => `<tr>
+        <tr><th>Artikel</th><th class="num">Einkauf (€)</th><th class="num">Verkaufspreis (€)</th><th class="num">Marge</th><th class="num">Absatz / Woche</th><th class="num">Gewinn / Woche</th><th></th></tr>
+        ${G.shop.map((a, i) => { const ek = FM.shopEk(a); const g = menge(a) * (a.preis - ek); return `<tr>
           <td><b>${esc(a.name)}</b></td>
+          <td class="num">${eur(ek)}</td>
           <td class="num"><input type="number" min="1" step="1" value="${a.preis}" data-price="${i}" style="width:90px"></td>
+          <td class="num">${margeTxt(a)}</td>
           <td class="num">${menge(a)} Stk.</td>
-          <td class="num"><b>${eur(menge(a) * a.preis)}</b></td>
+          <td class="num"><b style="color:${g >= 0 ? 'var(--gold)' : 'var(--danger)'}">${g >= 0 ? '+' : ''}${eur(g)}</b></td>
           <td><button class="danger" data-del="${i}">Entfernen</button></td>
-        </tr>`).join('') || '<tr><td colspan="5"><i>Kein Sortiment — nimm Artikel auf, um Einnahmen zu erzielen.</i></td></tr>'}
+        </tr>`; }).join('') || '<tr><td colspan="7"><i>Kein Sortiment — nimm Artikel auf, um Gewinn zu erzielen.</i></td></tr>'}
       </table></div>
       ${G.shop.length >= FM.SHOP_MAX ? `<p style="margin-top:10px;color:var(--muted)">Maximum von ${FM.SHOP_MAX} Artikeln erreicht — entferne zuerst einen Artikel.</p>` : `
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center">
@@ -673,7 +681,7 @@
         <button class="primary" id="shopadd">Artikel aufnehmen</button>
       </div>`}
       <h3 style="margin-top:14px">Letzte Woche</h3>
-      <div class="msg">Fan-Shop-Erlös: <b style="color:var(--gold)">+${eur(lw.shop || 0)}</b> wöchentlich — wächst mit Fan-Anhang, Preisen und Ausbau des Fan Shops.</div>
+      <div class="msg">Fan-Shop-Gewinn: <b style="color:var(--gold)">${(lw.shop || 0) >= 0 ? '+' : ''}${eur(lw.shop || 0)}</b> wöchentlich — wächst mit Fan-Anhang, Preisen und Ausbau des Fan Shops.</div>
     </div>`;
     el.querySelectorAll('[data-price]').forEach(inp => inp.onchange = () => {
       const a = G.shop[Number(inp.dataset.price)];
@@ -692,7 +700,7 @@
       const name = custom || document.getElementById('shopnew').value;
       if (!name || G.shop.some(x => x.name.toLowerCase() === name.toLowerCase())) { alert('Artikelname fehlt oder existiert bereits.'); return; }
       const preset = FM.SHOP_ARTIKEL.find(a => a.name === name);
-      G.shop.push({ name, preis: preset ? preset.preis : 15 });
+      G.shop.push({ name, ek: preset ? preset.ek : 4, preis: preset ? preset.preis : 16 });
       save(); render();
     };
   }

@@ -275,35 +275,46 @@
 
   /* ---------------- Fan Shop ---------------- */
   const SHOP_MAX = 10;
+  // ek = Einkaufspreis; preis = üblicher Verkaufspreis mit 300 % Marge (4 × ek).
   const SHOP_ARTIKEL = [
-    { name: 'Heimtrikot', preis: 60 },
-    { name: 'Auswärtstrikot', preis: 55 },
-    { name: 'Schal', preis: 20 },
-    { name: 'Fahne', preis: 25 },
-    { name: 'Mütze', preis: 18 },
-    { name: 'Fanhoodie', preis: 50 },
-    { name: 'Tasse', preis: 10 },
-    { name: 'Wimpel', preis: 8 },
-    { name: 'Pin-Set', preis: 6 },
-    { name: 'Plüsch-Maskottchen', preis: 24 }
+    { name: 'Heimtrikot', ek: 15, preis: 60 },
+    { name: 'Auswärtstrikot', ek: 14, preis: 56 },
+    { name: 'Schal', ek: 5, preis: 20 },
+    { name: 'Fahne', ek: 6, preis: 24 },
+    { name: 'Mütze', ek: 4, preis: 16 },
+    { name: 'Fanhoodie', ek: 12, preis: 48 },
+    { name: 'Tasse', ek: 2, preis: 8 },
+    { name: 'Wimpel', ek: 2, preis: 8 },
+    { name: 'Pin-Set', ek: 1, preis: 4 },
+    { name: 'Plüsch-Maskottchen', ek: 6, preis: 24 }
   ];
 
   function defaultShop() {
-    return ['Heimtrikot', 'Auswärtstrikot', 'Schal', 'Fahne', 'Mütze', 'Tasse'].map(name => ({ name, preis: SHOP_ARTIKEL.find(a => a.name === name).preis }));
+    return ['Heimtrikot', 'Auswärtstrikot', 'Schal', 'Fahne', 'Mütze', 'Tasse'].map(name => { const b = SHOP_ARTIKEL.find(a => a.name === name); return { name, ek: b.ek, preis: b.preis }; });
   }
 
-  // Wöchentlicher Fan-Shop-Umsatz: Fan-Anhang × Shop-Stufe × Preisgefühl.
-  // Überzogene Preise bremsen den Absatz, günstige Artikel verkaufen sich besser.
+  // Einkaufspreis eines Shop-Artikels (bekannte Artikel aus der Liste, eigene: über a.ek bzw. 25 % des Preises).
+  function shopEk(a) {
+    const basis = SHOP_ARTIKEL.find(x => x.name === a.name);
+    if (basis) return basis.ek;
+    if (a.ek) return Math.max(1, Math.round(a.ek));
+    return Math.max(1, Math.round((a.preis || 4) / 4));
+  }
+
+  // Wöchentlicher Fan-Shop-Gewinn: Marge (Verkaufspreis minus Einkaufspreis) × Absatz.
+  // Absatz reagiert auf den Preis im Verhältnis zum Idealpreis (300 % Marge = 4 × EK):
+  // Exponent 4/3 sorgt dafür, dass der Gewinn GENAU bei 300 % Marge maximiert ist —
+  // Dumpingpreise (unter EK) fahren Verlust, überzogene Preise bremsen den Absatz.
   function shopEinnahmen(st, c) {
     const shop = st.shop || [];
     const lvl = ((c.infra || {}).fanshop) || 1;
     let sum = 0;
     for (const a of shop) {
-      const basis = SHOP_ARTIKEL.find(x => x.name === a.name);
-      const bp = basis ? basis.preis : a.preis;
-      const faktor = Math.pow(bp / Math.max(1, a.preis), 1.4);
+      const ek = shopEk(a);
+      const ideal = 4 * ek;
+      const faktor = Math.pow(ideal / Math.max(1, a.preis), 4 / 3);
       const menge = Math.min(2500, Math.round(c.fans * 1.5 * lvl * faktor));
-      sum += menge * a.preis;
+      sum += menge * (a.preis - ek);
     }
     return Math.round(sum);
   }
@@ -1119,6 +1130,7 @@
       if (!c.infra) c.infra = { trainingsplatz: 1, stadionumfeld: 1, geschaeftsstelle: 1, fanshop: 1 };
     }
     if (!st.shop) st.shop = defaultShop();
+    for (const a of st.shop) { if (!a.ek) { const b = SHOP_ARTIKEL.find(x => x.name === a.name); a.ek = b ? b.ek : Math.max(1, Math.round((a.preis || 4) / 4)); } }
     if (!st.trainingswoche) st.trainingswoche = defaultTrainingswoche();
     if (!st.trainingsOverrides) st.trainingsOverrides = {};
     if (!st.trainingAI) {
@@ -1164,6 +1176,7 @@
   FM.SHOP_ARTIKEL = SHOP_ARTIKEL;
   FM.SHOP_MAX = SHOP_MAX;
   FM.shopEinnahmen = shopEinnahmen;
+  FM.shopEk = shopEk;
   FM.BUDGET_MAX = BUDGET_MAX;
   FM.BANK_KREDIT_ZINS = BANK_KREDIT_ZINS;
   FM.BANK_KREDIT_WOCHEN = BANK_KREDIT_WOCHEN;
