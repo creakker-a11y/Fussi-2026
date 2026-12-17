@@ -242,6 +242,20 @@ const lwShop = st.clubs[st.userClub]._letzteWoche.shop;
 assert(typeof lwShop === 'number' && lwShop > 0, 'Fan-Shop-Erlös in Wochenfinanzen: ' + lwShop);
 assert(st.clubs[st.userClub].geld > geldVorher - 1e9, 'Konto aktualisiert');
 
+// Transfermarkt: Ausländische Ligen bieten Spieler an, Kauf funktioniert
+for (let i = 0; i < 15 && !st.transfermarkt.some(e => e.ausland); i++) FM.refreshTransfermarkt(st, FM.__rng);
+const auslandEntry = st.transfermarkt.find(e => e.ausland);
+assert(!!auslandEntry, 'Ausländische Spieler im Transfermarkt (' + st.transfermarkt.filter(e => e.ausland).length + ' Angebote)');
+assert(st.ausland.every(p => p.ausland && p.ausland.liga && p.ausland.verein && Number.isInteger(p.talent)), 'Auslandsspieler korrekt erzeugt');
+const budgetVorAusland = st.clubs[st.userClub].budget;
+st.clubs[st.userClub].budget = FM.BUDGET_MAX;
+const kaderVor = st.squadMap[st.userClub].length;
+const buyAusland = FM.buyPlayer(st, auslandEntry);
+assert(buyAusland.ok, 'Auslandskauf erfolgreich: ' + buyAusland.msg);
+assert(st.squadMap[st.userClub].length === kaderVor + 1, 'Auslandsspieler im Kader');
+assert(st.clubs[st.userClub].budget === FM.BUDGET_MAX - auslandEntry.preis, 'Ablöse vom Budget abgezogen');
+assert(!st.transfermarkt.some(e => e.pid === auslandEntry.pid), 'Angebot nach Kauf entfernt');
+
 // Matchdetail-Check
 const m = FM.simMatch(st, st.ligaTeams.BL[0], st.ligaTeams.BL[1]);
 console.log('Testspiel:', st.clubs[m.h].kurz, m.toreH + ':' + m.toreA, st.clubs[m.a].kurz, '| Zuschauer:', m.zuschauer, '| Events:', m.events.length);

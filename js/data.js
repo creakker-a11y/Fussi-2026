@@ -110,7 +110,17 @@
   FM.NN = NN;
   FM.NATIONEN = NATIONEN;
   FM.ATTR = ATTR;
+  // Ausländische Ligen als Transferquelle (bonus = Qualitätszuschlag bei der Spielergenerierung)
+  const AUSLAND = [
+    { liga: 'Premier League', land: 'England', bonus: 8, vereine: ['Manchester United', 'Liverpool FC', 'Arsenal FC', 'Chelsea FC', 'Tottenham Hotspur', 'Manchester City', 'Newcastle United', 'Aston Villa'] },
+    { liga: 'La Liga', land: 'Spanien', bonus: 6, vereine: ['FC Barcelona', 'Real Madrid', 'Atlético Madrid', 'Sevilla FC', 'Real Sociedad', 'Athletic Bilbao', 'FC Villarreal', 'Real Betis'] },
+    { liga: 'Serie A', land: 'Italien', bonus: 5, vereine: ['Juventus Turin', 'AC Mailand', 'Inter Mailand', 'SSC Neapel', 'AS Rom', 'Lazio Rom', 'Atalanta Bergamo', 'AC Florenz'] },
+    { liga: 'Ligue 1', land: 'Frankreich', bonus: 4, vereine: ['Paris Saint-Germain', 'Olympique Marseille', 'Olympique Lyon', 'AS Monaco', 'LOSC Lille', 'Stade Rennais', 'OGC Nizza', 'RC Lens'] },
+    { liga: 'Eredivisie', land: 'Niederlande', bonus: 1, vereine: ['Ajax Amsterdam', 'PSV Eindhoven', 'Feyenoord Rotterdam', 'AZ Alkmaar', 'FC Twente', 'FC Utrecht', 'Vitesse Arnheim', 'SC Heerenveen'] }
+  ];
+
   FM.FORMATIONEN = FORMATIONEN;
+  FM.AUSLAND = AUSLAND;
   FM.ROLLEN = ROLLEN;
   FM.TAKTIK = TAKTIK;
   FM.PRESSE = PRESSE;

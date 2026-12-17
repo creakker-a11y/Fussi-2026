@@ -441,6 +441,7 @@
       trainingAI: {},
       shop: defaultShop(),
       transfermarkt: [],
+      ausland: [],
       nachrichten: [],
       historie: [],
       tabellen: {}
@@ -772,6 +773,22 @@
       }
     }
     for (const p of st.freie) markt.push({ pid: p.id, clubId: null, preis: 0 });
+    // Ausländische Profis: rollierender Pool (Zulauf pro Aktualisierung, Abgänge wandern zurück)
+    if (!Array.isArray(st.ausland)) st.ausland = [];
+    st.ausland = st.ausland.filter(() => rng() >= 0.1);
+    while (st.ausland.length < 12 && rng() < 0.8) {
+      const liga = D.AUSLAND[Math.floor(rng() * D.AUSLAND.length)];
+      const verein = liga.vereine[Math.floor(rng() * liga.vereine.length)];
+      const pos = pick(rng, ['TW', 'AB', 'AB', 'MI', 'MI', 'ST']);
+      const alter = rint(rng, 18, 33);
+      const p = genPlayer(rng, clamp(42 + rng() * 32 + liga.bonus, 40, 94), pos, alter, alter);
+      p.verein = null;
+      p.nation = rng() < 0.5 ? liga.land : p.nation;
+      p.ausland = { liga: liga.liga, land: liga.land, verein };
+      p.mktpreis = Math.round(p.marktwert * (0.85 + rng() * 0.5) / 10000) * 10000;
+      st.ausland.push(p);
+    }
+    for (const p of st.ausland) markt.push({ pid: p.id, clubId: null, ausland: p.ausland, preis: p.mktpreis });
     st.transfermarkt = markt;
   }
 
@@ -788,6 +805,15 @@
       seller.budget += entry.preis;
       st.squadMap[entry.clubId].splice(idx, 1);
       from = seller.name;
+    } else if (entry.ausland) {
+      if (!Array.isArray(st.ausland)) st.ausland = [];
+      const idx = st.ausland.findIndex(x => x.id === entry.pid);
+      if (idx < 0) return { ok: false, msg: 'Spieler nicht mehr verfügbar.' };
+      p = st.ausland[idx];
+      if (entry.preis > uc.budget) return { ok: false, msg: 'Nicht genug Transferbudget.' };
+      uc.budget -= entry.preis; uc.geld -= 0;
+      st.ausland.splice(idx, 1);
+      from = entry.ausland.verein + ' (' + entry.ausland.liga + ')';
     } else {
       const idx = st.freie.findIndex(x => x.id === entry.pid);
       if (idx < 0) return { ok: false, msg: 'Spieler nicht mehr verfügbar.' };
@@ -1130,6 +1156,7 @@
       if (!c.infra) c.infra = { trainingsplatz: 1, stadionumfeld: 1, geschaeftsstelle: 1, fanshop: 1 };
     }
     if (!st.shop) st.shop = defaultShop();
+    if (!Array.isArray(st.ausland)) st.ausland = [];
     for (const a of st.shop) { if (!a.ek) { const b = SHOP_ARTIKEL.find(x => x.name === a.name); a.ek = b ? b.ek : Math.max(1, Math.round((a.preis || 4) / 4)); } }
     if (!st.trainingswoche) st.trainingswoche = defaultTrainingswoche();
     if (!st.trainingsOverrides) st.trainingsOverrides = {};

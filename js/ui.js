@@ -723,7 +723,7 @@
         ${gefiltert.map(({ e, p }) => {
           const tooYoung = G.spieltag >= 30 && e.clubId != null;
           return `<tr><td><b>${esc(p.name)}</b> ${statusBadge(p)}</td><td>${p.pos}</td><td class="num">${p.alter}</td><td class="num"><b>${FM.ovr(p)}</b></td><td class="num">${Math.round(p.talent)}</td>
-            <td>${e.clubId != null ? esc(G.clubs[e.clubId].kurz) : '<span class="badge b-elo">ablösefrei</span>'}</td>
+            <td>${e.ausland ? esc(e.ausland.verein) + ' <span class="badge">' + esc(e.ausland.liga) + '</span>' : (e.clubId != null ? esc(G.clubs[e.clubId].kurz) : '<span class="badge b-elo">ablösefrei</span>')}</td>
             <td class="num">${e.preis ? eur(e.preis) : '—'}</td><td class="num">${eur(p.gehalt)}</td>
             <td>${tooYoung ? '<i>winter</i>' : `<button class="primary" data-buy="${e.pid}">Kaufen</button>`}</td></tr>`;
         }).join('') || `<tr><td colspan="9"><i>${gesamt ? 'Kein Spieler entspricht dem Filter.' : 'Der Markt ist leer.'}</i></td></tr>`}
